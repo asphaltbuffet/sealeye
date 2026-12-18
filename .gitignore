@@ -1,0 +1,10 @@
+# Local tool settings
+.claude/settings.local.json
+.serena/
+
+# Research working files
+/research_notes/
+/reports/
+
+# Design docs and implementation plans
+/docs/superpowers/
