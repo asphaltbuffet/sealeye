@@ -314,7 +314,7 @@ func (s *session) helpData() HelpData {
 	// The root command's page is also the app's page.
 	if s.call != nil && s.atTop() {
 		d.Short, d.Long = cmp.Or(s.app.Short, d.Short), cmp.Or(s.app.Long, d.Long)
-		d.Commands = commandEntries(s.app.Commands)
+		d.Commands = commandEntries(s.app.nodes())
 
 		if len(d.Commands) > 0 {
 			d.Usage += "\n" + s.path + " <command> [flags]"
@@ -325,22 +325,27 @@ func (s *session) helpData() HelpData {
 		d.Examples = append(d.Examples, s.app.Name+" "+example)
 	}
 
-	var builtin []*FlagSpec
+	d.GlobalFlags = flagEntries(s.builtinFlags())
+	for i := range d.GlobalFlags {
+		d.GlobalFlags[i].Env = nil // listing these on every page would be noise
+	}
+
+	return d
+}
+
+// builtinFlags returns the built-in flags that apply to the command.
+func (s *session) builtinFlags() []*FlagSpec {
+	var flags []*FlagSpec
 
 	for _, f := range s.globals.binder.flags {
 		if f == s.globals.jsonFlag && s.info.noResult || f == s.globals.configFlag && s.info.noConfig {
 			continue
 		}
 
-		builtin = append(builtin, f)
+		flags = append(flags, f)
 	}
 
-	d.GlobalFlags = flagEntries(builtin)
-	for i := range d.GlobalFlags {
-		d.GlobalFlags[i].Env = nil // listing these on every page would be noise
-	}
-
-	return d
+	return flags
 }
 
 func commandEntries(nodes []Node) []HelpEntry {
@@ -407,7 +412,7 @@ func (a *App) Pages() []HelpData {
 		s.enter(a.Name, a.Root.describe())
 	}
 
-	return append([]HelpData{s.helpData()}, a.pagesUnder(a.Name, a.Commands, false)...)
+	return append([]HelpData{s.helpData()}, a.pagesUnder(a.Name, a.nodes(), false)...)
 }
 
 func (a *App) pagesUnder(path string, nodes []Node, hidden bool) []HelpData {

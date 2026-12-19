@@ -13,6 +13,7 @@ type listInput struct {
 	Species string
 	Sites   []string
 	Min     int
+	Date    string
 }
 
 type sightingList struct {
@@ -49,6 +50,8 @@ func newList() *sealeye.Command[listInput, sightingList] {
 				Config("list.species")
 			b.Flag(&in.Sites, "site", "", "only this site; can be repeated", sealeye.Each(sealeye.OneOf(allSites()...)))
 			b.Flag(&in.Min, "min", "m", "only sightings of at least this many seals", sealeye.Min(1))
+			b.Flag(&in.Date, "date", "", "only this day").
+				Suggest(func(context.Context, *sealeye.IO) ([]string, error) { return daysAt(in.Sites), nil })
 		},
 		Run: list,
 	}
@@ -60,7 +63,7 @@ func list(_ context.Context, io *sealeye.IO, in listInput) (sightingList, error)
 	for _, s := range allSightings() {
 		if (in.Species == "" || s.Species == in.Species) &&
 			(len(in.Sites) == 0 || slices.Contains(in.Sites, s.Site)) &&
-			s.Count >= in.Min {
+			s.Count >= in.Min && (in.Date == "" || s.Date == in.Date) {
 			found = append(found, s)
 		}
 	}
@@ -70,4 +73,18 @@ func list(_ context.Context, io *sealeye.IO, in listInput) (sightingList, error)
 	}
 
 	return sightingList{Sightings: found}, nil
+}
+
+// daysAt returns the days with a sighting at one of the sites, or at any site if
+// none is given.
+func daysAt(sites []string) []string {
+	var days []string
+
+	for _, s := range allSightings() {
+		if (len(sites) == 0 || slices.Contains(sites, s.Site)) && !slices.Contains(days, s.Date) {
+			days = append(days, s.Date)
+		}
+	}
+
+	return days
 }

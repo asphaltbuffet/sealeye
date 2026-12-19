@@ -32,6 +32,11 @@
             sd
             ttyd # vhs needs it
             vhs
+            # completion and man pages are tested with these
+            bashInteractive
+            fish
+            mandoc
+            zsh
             nixd
           ];
 

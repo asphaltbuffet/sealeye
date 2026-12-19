@@ -141,3 +141,26 @@ func TestListColours(t *testing.T) {
 		t.Errorf("got\n%s\nwant\n%s", got.Stdout, want)
 	}
 }
+
+func TestListDate(t *testing.T) {
+	t.Parallel()
+
+	got := sealeyetest.Run(t, newHarbor(), "list --date 2026-05-03")
+	if got.Code != 0 || strings.Count(got.Stdout, "\n2026-05-03  ") != 2 || strings.Contains(got.Stdout, "2026-05-02") {
+		t.Errorf("got code %d, stdout\n%s", got.Code, got.Stdout)
+	}
+}
+
+func TestListSuggestsDates(t *testing.T) {
+	t.Parallel()
+
+	for line, want := range map[string][]string{
+		"list --date 2026-05-0":         {"2026-05-02", "2026-05-03", "2026-05-04"},
+		"list --site sandbar --date ":   {"2026-05-02", "2026-05-03"},
+		"list --site atlantis --date 2": nil,
+	} {
+		if got := sealeyetest.Complete(t, newHarbor(), line); !slices.Equal(got.Values, want) {
+			t.Errorf("%s: got %q, want %q", line, got.Values, want)
+		}
+	}
+}

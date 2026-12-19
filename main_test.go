@@ -22,19 +22,24 @@ import (
 
 var mainAppDir string // set by TestMain
 
-var buildMainApp = sync.OnceValues(func() (string, error) {
-	binary := filepath.Join(mainAppDir, "mainapp")
+var (
+	buildMainApp     = sync.OnceValues(func() (string, error) { return buildApp("mainapp") })
+	buildCompleteApp = sync.OnceValues(func() (string, error) { return buildApp("completeapp") })
+)
+
+func buildApp(name string) (string, error) {
+	binary := filepath.Join(mainAppDir, name)
 	if runtime.GOOS == "windows" {
 		binary += ".exe"
 	}
 
-	out, err := exec.Command("go", "build", "-o", binary, "./testdata/mainapp").CombinedOutput()
+	out, err := exec.Command("go", "build", "-o", binary, "./testdata/"+name).CombinedOutput()
 	if err != nil {
 		return "", fmt.Errorf("%w\n%s", err, out)
 	}
 
 	return binary, nil
-})
+}
 
 func TestMain(m *testing.M) {
 	dir, err := os.MkdirTemp("", "sealeye")
@@ -213,4 +218,20 @@ func TestOnlyMainTouchesTheProcess(t *testing.T) {
 			return true
 		})
 	}
+}
+
+// needs returns the path of a program from the dev shell.
+func needs(t *testing.T, name string) string {
+	t.Helper()
+
+	path, err := exec.LookPath(name)
+	if err != nil {
+		if os.Getenv("CI") != "" {
+			t.Fatalf("%s is missing from the dev shell", name)
+		}
+
+		t.Skipf("%s isn't installed", name)
+	}
+
+	return path
 }

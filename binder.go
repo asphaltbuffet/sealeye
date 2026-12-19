@@ -21,6 +21,9 @@ type field struct {
 	check   func() error // runs the rules against the current value
 	choices []string
 	def     string // the default as text; empty if the default is the zero value
+
+	suggest SuggestFunc // values known only at run time
+	files   bool        // the value names a file
 }
 
 // FlagSpec describes one flag. Its methods return it, so calls can be chained.
@@ -120,6 +123,26 @@ func (f *FlagSpec) Hidden() *FlagSpec {
 	return f
 }
 
+// Suggest sets a function that returns values for the flag, for a shell to offer
+// when the user presses Tab. Use it for values that are only known at run time;
+// those of [OneOf] are offered without it.
+//
+// The function runs at every press of Tab, so it should be fast. The input holds
+// what is on the line so far, but nothing from the config file. Use [IO.Source]
+// for values that come from there. If it fails, nothing is offered.
+func (f *FlagSpec) Suggest(fn SuggestFunc) *FlagSpec {
+	f.suggest = fn
+
+	return f
+}
+
+// Files lets a shell offer file names for the flag.
+func (f *FlagSpec) Files() *FlagSpec {
+	f.files = true
+
+	return f
+}
+
 // Arg describes one argument that fills p.
 func Arg[T any](p *T, name string, rules ...Rule[T]) ArgSpec {
 	return ArgSpec{field: newField(p, rules), name: name}
@@ -141,6 +164,20 @@ func (a ArgSpec) Optional() ArgSpec {
 // Help sets the argument's help text.
 func (a ArgSpec) Help(text string) ArgSpec {
 	a.help = text
+
+	return a
+}
+
+// Suggest is like [FlagSpec.Suggest].
+func (a ArgSpec) Suggest(fn SuggestFunc) ArgSpec {
+	a.suggest = fn
+
+	return a
+}
+
+// Files lets a shell offer file names for the argument.
+func (a ArgSpec) Files() ArgSpec {
+	a.files = true
 
 	return a
 }
@@ -178,8 +215,8 @@ func formatValue(v reflect.Value) string {
 // flagLabel is how messages and help refer to a flag.
 func (f *FlagSpec) label() string { return "--" + f.name }
 
-// isBool reports whether the flag is complete without a value.
-func (f *FlagSpec) isBool() bool {
+// isBool reports whether the value is true or false. Such a flag needs no value.
+func (f field) isBool() bool {
 	t := f.target.Type()
 	if t.Kind() == reflect.Pointer {
 		t = t.Elem()
@@ -312,7 +349,7 @@ func (a *App) newGlobals() *globals {
 	}
 
 	if c := a.Config; c != nil && c.Flag != "" {
-		g.configFlag = g.binder.Flag(&g.configPath, c.Flag, c.Short, c.Help)
+		g.configFlag = g.binder.Flag(&g.configPath, c.Flag, c.Short, c.Help).Files()
 	}
 
 	if n := names.Version; n != (FlagName{}) {

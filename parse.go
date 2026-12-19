@@ -12,6 +12,8 @@ type parser struct {
 	binders   []*Binder // the built-in flags, then the command's
 	args      []string
 	problems  []string
+	pending   *FlagSpec               // the last flag, if the line ends before its value
+	ended     bool                    // "--" was seen
 	unknown   bool                    // an unknown flag was seen, so args may be wrong
 	misplaced func(label string) bool // reports whether a later command accepts the flag
 }
@@ -70,6 +72,7 @@ func (p *parser) parse(tokens []string) {
 	for i := 0; i < len(tokens); {
 		switch token := tokens[i]; {
 		case token == "--":
+			p.ended = true
 			p.args = append(p.args, tokens[i+1:]...)
 
 			return
@@ -138,6 +141,10 @@ func (p *parser) use(f *FlagSpec, value string, hasValue bool, tokens []string, 
 	case i >= len(tokens) || tokens[i] == "--" || p.names(tokens[i]):
 		p.problems = append(p.problems, f.label()+" needs a value")
 		f.broken = true
+
+		if i >= len(tokens) {
+			p.pending = f
+		}
 	default:
 		f.texts = append(f.texts, tokens[i])
 		i++

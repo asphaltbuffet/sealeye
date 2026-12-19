@@ -164,6 +164,36 @@ func TestCheckReportsProblems(t *testing.T) {
 			&sealeye.App{Name: "demo", Root: &sealeye.Group{}},
 			"demo: Root must be a command, not a group",
 		},
+		"flag with two kinds of suggestions": {
+			oneCommand(func(b *sealeye.Binder, in *values) { b.Flag(&in.A, "a", "", "").Suggest(noValues).Files() }),
+			"demo do: flag --a has both Suggest and Files",
+		},
+		"argument with two kinds of suggestions": {
+			oneCommand(
+				func(b *sealeye.Binder, in *values) { b.Form(sealeye.Arg(&in.A, "a").Files().Suggest(noValues)) },
+			),
+			"demo do: argument <a> has both Suggest and Files",
+		},
+		"built-in command": {
+			appOf(named("completion")),
+			`demo: "completion" is a built-in command; use App.Builtins to rename or remove it`,
+		},
+		"alias of a built-in command": {
+			appOf(named("do", "man")),
+			`demo: "man" is a built-in command; use App.Builtins to rename or remove it`,
+		},
+		"built-in commands with one name": {
+			&sealeye.App{Name: "demo", Builtins: &sealeye.Builtins{Completion: "x", Man: "x"}},
+			`demo: "x" names two built-in commands`,
+		},
+		"built-in command named help": {
+			&sealeye.App{Name: "demo", Builtins: &sealeye.Builtins{Help: sealeye.FlagName{Long: "help"}, Man: "help"}},
+			`demo: "help" names two built-in commands`,
+		},
+		"app name with a space": {
+			&sealeye.App{Name: "x y", Commands: []sealeye.Node{named("do")}},
+			`app name "x y" can only have letters, digits, ".", "_" and "-", and not start with "-"`,
+		},
 		"clashing built-in flags": {
 			&sealeye.App{Name: "demo", Commands: []sealeye.Node{named("do")}, Builtins: &sealeye.Builtins{
 				JSON: sealeye.FlagName{Long: "json", Short: "j"}, Plain: sealeye.FlagName{Long: "json"},
@@ -231,6 +261,8 @@ func TestDefaultBuiltins(t *testing.T) {
 		Quiet:   sealeye.FlagName{Long: "quiet", Short: "q"},
 		JSON:    sealeye.FlagName{Long: "json", Short: "j"},
 		Plain:   sealeye.FlagName{Long: "plain"},
+
+		Completion: "completion", Man: "man",
 	}
 	if got != want {
 		t.Errorf("got %+v", got)
@@ -250,3 +282,5 @@ func TestCheckNamesNestedCommands(t *testing.T) {
 		t.Errorf("got %v", errs)
 	}
 }
+
+func noValues(context.Context, *sealeye.IO) ([]string, error) { return nil, nil }

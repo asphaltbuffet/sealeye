@@ -19,9 +19,15 @@ func (a *App) Invoke(ctx context.Context, inv Invocation) Outcome {
 }
 
 func (s *session) invoke(ctx context.Context) Outcome {
-	s.parse()
-
 	streams := s.newIO()
+
+	if args := s.inv.Args; len(args) > 0 && args[0] == completeCommand && s.app.builtins().Completion != "" {
+		err := s.answerShell(ctx, streams, args[1:])
+
+		return Outcome{Code: s.report(ctx, streams, err), Err: err}
+	}
+
+	s.parse()
 
 	var page func(io.Writer) error
 
@@ -79,7 +85,7 @@ func (s *session) execute(ctx context.Context, streams *IO) (any, error) {
 		return err
 	}
 
-	if s.app.Around != nil {
+	if s.app.Around != nil && !s.info.builtin {
 		err := s.app.Around(ctx, streams, run)
 
 		return value, err

@@ -1,0 +1,15 @@
+Print the manual page of harbor and all its commands.
+
+  harbor man > harbor.1
+
+Usage:
+  harbor man [flags]
+
+Examples:
+  harbor man
+
+Global Flags:
+  -h, --help      show help
+      --plain     turn off animation and colour
+  -q, --quiet     show less; repeat to show only errors
+      --version   show the version
