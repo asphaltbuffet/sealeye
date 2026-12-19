@@ -52,8 +52,9 @@ const (
 	percent      = 100
 )
 
-// Frame draws one line for each row: a mark, the label and detail, then a bar if
-// the total is known, and the time.
+// Frame draws one line for each row: a mark, the label, a bar if the total is
+// known, the time and the detail. The detail changes most, so it comes last,
+// where it can't push the rest around.
 func (l *look) Frame(f sealeye.Frame) string {
 	paint := func(style lipgloss.Style, text string) string {
 		if !f.Color || text == "" {
@@ -63,41 +64,42 @@ func (l *look) Frame(f sealeye.Frame) string {
 		return style.Render(text)
 	}
 
-	bodies, longest := make([]string, len(f.Rows)), 0
+	longest, clock := 0, 0
 
-	for i, r := range f.Rows {
-		body, detail := clean(r.Label), ""
-		if r.Detail != "" {
-			detail = paint(l.faint, " "+clean(r.Detail))
+	for _, r := range f.Rows {
+		longest = max(longest, ansi.StringWidth(clean(r.Label)))
+
+		if r.State != sealeye.StateWaiting {
+			clock = max(clock, len(short(r.Elapsed)))
 		}
-
-		if r.State == sealeye.StateWaiting {
-			body = paint(l.faint, body)
-		}
-
-		body += detail
-
-		bodies[i], longest = body, max(longest, ansi.StringWidth(body))
 	}
 
-	// Give up the bars first, then part of the labels.
+	// Give up the details first, then the bars, then part of the labels.
 	withBar := true
 
-	room := f.Width - markWidth - widestEnd(f.Rows, withBar)
+	room := f.Width - markWidth - widestEnd(f.Rows, withBar, clock)
 	if longest > room {
 		withBar = false
-		room = f.Width - markWidth - widestEnd(f.Rows, withBar)
+		room = f.Width - markWidth - widestEnd(f.Rows, withBar, clock)
 	}
 
 	longest = min(longest, max(room, 1))
 	lines := make([]string, 0, len(f.Rows)+1)
 
-	for i, r := range f.Rows {
-		body := ansi.Truncate(bodies[i], longest, ellipsis)
-		padding := strings.Repeat(" ", longest-ansi.StringWidth(body))
-		bar, rest := end(r, withBar)
+	for _, r := range f.Rows {
+		label := ansi.Truncate(clean(r.Label), longest, ellipsis)
+		padding := strings.Repeat(" ", longest-ansi.StringWidth(label))
+		bar, rest := end(r, withBar, clock)
 
-		line := l.mark(r.State, f.Elapsed, paint) + " " + body + padding + paint(l.active, bar) + rest
+		if r.State == sealeye.StateWaiting {
+			label = paint(l.faint, label)
+		}
+
+		line := l.mark(r.State, f.Elapsed, paint) + " " + label + padding + paint(l.active, bar) + rest
+		if r.Detail != "" {
+			line += paint(l.faint, "  "+clean(r.Detail))
+		}
+
 		lines = append(lines, strings.TrimRight(line, " "))
 	}
 
@@ -128,11 +130,11 @@ func (l *look) mark(state sealeye.State, elapsed time.Duration, paint func(lipgl
 	return paint(l.faint, "·")
 }
 
-func widestEnd(rows []sealeye.Row, withBar bool) int {
+func widestEnd(rows []sealeye.Row, withBar bool, clock int) int {
 	widest := 0
 
 	for _, r := range rows {
-		bar, rest := end(r, withBar)
+		bar, rest := end(r, withBar, clock)
 		widest = max(widest, ansi.StringWidth(bar+rest))
 	}
 
@@ -140,12 +142,13 @@ func widestEnd(rows []sealeye.Row, withBar bool) int {
 }
 
 // end returns what follows a row's label: the bar, then the percentage and time.
-func end(r sealeye.Row, withBar bool) (string, string) {
+// clock is the width of the longest time.
+func end(r sealeye.Row, withBar bool, clock int) (string, string) {
 	if r.State == sealeye.StateWaiting {
 		return "", ""
 	}
 
-	bar, rest := "", "  "+short(r.Elapsed)
+	bar, rest := "", fmt.Sprintf("  %*s", clock, short(r.Elapsed))
 
 	if r.State == sealeye.StateRunning && r.Total > 0 {
 		rest = fmt.Sprintf(" %3d%%", share(r, percent)) + rest

@@ -24,6 +24,12 @@ const (
 // it wrapped, the picture could no longer be erased.
 const keyWidth = 2
 
+// The cursor would sit at the end of the last row, so it is hidden meanwhile.
+const (
+	hideCursor = "\x1b[?25l"
+	showCursor = "\x1b[?25h"
+)
+
 // display is what one run shows on the terminal. Its lock also guards the tasks
 // and every write to stderr, so that lines from several goroutines stay whole.
 type display struct {
@@ -38,6 +44,7 @@ type display struct {
 	drawn   int           // lines of the last picture, 0 if there is none
 	paused  int           // open prompts; nothing is drawn while there are any
 	midLine bool          // other output left the cursor in the middle of a line
+	hidden  bool          // the cursor is hidden
 	writers []*displayWriter
 }
 
@@ -71,6 +78,7 @@ func (d *display) close(list *TaskList) {
 	if d.lists == 0 {
 		close(d.stop)
 		d.clear()
+		d.showCursor()
 
 		if d.paused == 0 { // otherwise resume does it
 			d.release()
@@ -110,6 +118,7 @@ func (d *display) pause() {
 
 	d.paused++
 	d.clear()
+	d.showCursor()
 	d.release()
 }
 
@@ -149,6 +158,7 @@ func (d *display) abandon() {
 	for range tries {
 		if d.mu.TryLock() { // and keep it, so that nothing is drawn again
 			d.clear()
+			d.showCursor()
 
 			return
 		}
@@ -172,6 +182,11 @@ func (d *display) draw() {
 		d.midLine = false
 	}
 
+	if !d.hidden && len(lines) > 0 {
+		text = hideCursor + text
+		d.hidden = true
+	}
+
 	if text != "" {
 		_, _ = io.WriteString(d.out, text) // progress is not worth failing for
 	}
@@ -181,6 +196,15 @@ func (d *display) clear() {
 	if d.drawn > 0 {
 		_, _ = io.WriteString(d.out, d.replace(nil))
 		d.drawn = 0
+	}
+}
+
+// showCursor undoes what draw did to the cursor. Writing a line above the picture
+// doesn't need it, because the picture comes back at once.
+func (d *display) showCursor() {
+	if d.hidden {
+		_, _ = io.WriteString(d.out, showCursor)
+		d.hidden = false
 	}
 }
 

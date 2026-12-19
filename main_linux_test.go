@@ -75,7 +75,7 @@ func finish(t *testing.T, cmd *exec.Cmd, out *recorder, code int, want ...string
 	}
 
 	for range 100 { // the last output may still be on its way
-		if slices.Equal(screen(t, out.String(), testHeight), want) {
+		if !cursorHidden(out.String()) && slices.Equal(screen(t, out.String(), testHeight), want) {
 			return
 		}
 
@@ -83,6 +83,10 @@ func finish(t *testing.T, cmd *exec.Cmd, out *recorder, code int, want ...string
 	}
 
 	wantScreen(t, out, testHeight, want...)
+
+	if cursorHidden(out.String()) {
+		t.Error("the cursor is still hidden")
+	}
 }
 
 func TestProgressOnARealTerminal(t *testing.T) {

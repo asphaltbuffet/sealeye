@@ -44,7 +44,7 @@ func (r *recorder) String() string {
 	return r.buf.String()
 }
 
-var escape = regexp.MustCompile(`^\x1b\[([0-9;]*)([A-Za-z])`)
+var escape = regexp.MustCompile(`^\x1b\[([?0-9;]*)([A-Za-z])`)
 
 // screen returns what a terminal shows after output, including lines that
 // scrolled off the top. It is testWidth columns wide and knows only the codes that
@@ -62,6 +62,10 @@ func screen(t *testing.T, output string, height int) []string {
 
 			switch code[2] {
 			case "m": // colour
+			case "h", "l": // see cursorHidden
+				if code[1] != "?25" {
+					t.Errorf("unexpected code %q", code[0])
+				}
 			case "A":
 				n, _ := strconv.Atoi(code[1])
 				row = max(row-max(n, 1), len(lines)-height, 0) // the cursor can't leave the screen
@@ -118,6 +122,11 @@ func screen(t *testing.T, output string, height int) []string {
 	}
 
 	return shown
+}
+
+// cursorHidden reports whether output leaves the terminal without a cursor.
+func cursorHidden(output string) bool {
+	return strings.LastIndex(output, "\x1b[?25l") > strings.LastIndex(output, "\x1b[?25h")
 }
 
 func wantScreen(t *testing.T, out *recorder, height int, want ...string) {

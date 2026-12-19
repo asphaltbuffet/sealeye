@@ -45,6 +45,56 @@ func TestDisplayIsDrawnAndCleared(t *testing.T) {
 	})
 }
 
+func TestCursorIsHiddenWhileDrawing(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		want := func(out *recorder, when string, hidden bool) {
+			if cursorHidden(out.String()) != hidden {
+				t.Errorf("%s: hidden is %v", when, !hidden)
+			}
+		}
+
+		answer := make(chan struct{})
+
+		_, out := liveRunWith(t, rowUI{}, func(ctx context.Context, io *sealeye.IO, out *recorder) error {
+			return io.Do(ctx, "Load", func(ctx context.Context, _ *sealeye.Task) error {
+				want(out, "before the first picture", false)
+				time.Sleep(tick + tick/2)
+				want(out, "with a picture", true)
+				io.Status("a line")
+				want(out, "after a line above the picture", true)
+
+				go func() {
+					time.Sleep(2 * tick)
+					want(out, "during a prompt", false)
+					close(answer)
+				}()
+
+				_, err := io.Ask(ctx, "Name", "", "")
+
+				time.Sleep(2 * tick)
+				want(out, "after the prompt", true)
+
+				return err
+			})
+		}, func(inv *sealeye.Invocation) { inv.Stdin = slowReader{answer} })
+		want(out, "at the end", false)
+
+		if n := strings.Count(out.String(), "\x1b[?25l"); n != 2 {
+			t.Errorf("hidden %d times, want 2", n)
+		}
+	})
+}
+
+// slowReader gives one line once ready is closed.
+type slowReader struct{ ready chan struct{} }
+
+func (r slowReader) Read(p []byte) (int, error) {
+	<-r.ready
+
+	return copy(p, "Ada\n"), nil
+}
+
 func TestQuickWorkDrawsNothing(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
@@ -163,6 +213,11 @@ func TestDisplayIsAlwaysCleared(t *testing.T) {
 				before := out.count()
 
 				wantScreen(t, out, testHeight)
+
+				if cursorHidden(out.String()) {
+					t.Error("the cursor is still hidden")
+				}
+
 				time.Sleep(5 * tick)
 
 				if before < 2 || out.count() != before {

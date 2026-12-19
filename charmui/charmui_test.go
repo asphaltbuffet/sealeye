@@ -46,7 +46,7 @@ func TestFrame(t *testing.T) {
 		"done":         {sealeye.Frame{Rows: []sealeye.Row{row("label", done)}}, "✓ label  1.2s"},
 		"failed":       {sealeye.Frame{Rows: []sealeye.Row{row("label", sealeye.StateFailed)}}, "✗ label  1.2s"},
 		"detail": {
-			sealeye.Frame{Rows: []sealeye.Row{detailed(row("label", done), "3 files")}}, "✓ label 3 files  1.2s",
+			sealeye.Frame{Rows: []sealeye.Row{detailed(row("label", done), "3 files")}}, "✓ label  1.2s  3 files",
 		},
 		"spinner moves": {
 			sealeye.Frame{Elapsed: 1100 * time.Millisecond, Rows: []sealeye.Row{row("label", sealeye.StateRunning)}},
@@ -56,13 +56,27 @@ func TestFrame(t *testing.T) {
 			sealeye.Frame{Hidden: 12, Rows: []sealeye.Row{
 				counted("a", 10, 10), detailed(row("bbb", done), "ok"), row("日本", sealeye.StateWaiting),
 			}},
-			"⠋ a       ████████████████████ 100%  1.2s\n✓ bbb ok  1.2s\n· 日本\n  and 12 more",
+			"⠋ a     ████████████████████ 100%  1.2s\n✓ bbb   1.2s  ok\n· 日本\n  and 12 more",
 		},
 		"nearly finished": {
 			sealeye.Frame{Rows: []sealeye.Row{counted("a", 999, 1000)}}, "⠋ a  ███████████████████░  99%  1.2s",
 		},
 		"no room for the bar": {
 			sealeye.Frame{Width: 24, Rows: []sealeye.Row{counted("a label", 4, 10)}}, "⠋ a label  40%  1.2s",
+		},
+		"no room for the detail": {
+			sealeye.Frame{Width: 45, Rows: []sealeye.Row{detailed(counted("x", 4, 10), "a long detail")}},
+			"⠋ x  ████████░░░░░░░░░░░░  40%  1.2s  a long…",
+		},
+		"waiting with a detail": {
+			sealeye.Frame{Rows: []sealeye.Row{detailed(row("label", sealeye.StateWaiting), "for the tide")}},
+			"· label  for the tide",
+		},
+		"times of different lengths": {
+			sealeye.Frame{Rows: []sealeye.Row{
+				detailed(row("a", done), "x"), detailed(sealeye.Row{Label: "b", State: done, Elapsed: 10 * time.Second}, "y"),
+			}},
+			"✓ a   1.2s  x\n✓ b  10.0s  y",
 		},
 		"no room for the label": {
 			sealeye.Frame{Width: 17, Rows: []sealeye.Row{counted("a label", 4, 10)}}, "⠋ a l…  40%  1.2s",

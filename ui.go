@@ -70,6 +70,18 @@ func (s *session) color(isTerminal bool) bool {
 // live reports whether progress may be drawn and redrawn in place.
 func (s *session) live() bool { return s.visual(s.inv.StderrTTY) }
 
+// width returns the columns of a stream that is a terminal, or 0 if there is no
+// limit or it isn't known.
+func (s *session) width(isTerminal bool) int {
+	if !isTerminal || s.inv.Size == nil {
+		return 0
+	}
+
+	width, _ := s.inv.Size()
+
+	return max(width, 0)
+}
+
 // styler returns a function that styles text for a stream.
 func (s *session) styler(isTerminal bool) func(Role, string) string {
 	if s.color(isTerminal) {

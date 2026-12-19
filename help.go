@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"unicode/utf8"
 )
 
 // HelpData is the content of one help page. [App.Help] receives it.
@@ -39,15 +40,16 @@ type HelpEntry struct {
 }
 
 // WriteHelp writes the default help page, without colour.
-func WriteHelp(w io.Writer, d HelpData) error { return writePage(w, d, unstyled) }
+func WriteHelp(w io.Writer, d HelpData) error { return writePage(w, d, unstyled, 0) }
 
-func writePage(w io.Writer, d HelpData, style func(Role, string) string) error {
-	p := &helpPage{style: style}
+// writePage writes the default help page, wrapped to width columns unless that is 0.
+func writePage(w io.Writer, d HelpData, style func(Role, string) string, width int) error {
+	p := &helpPage{style: style, width: width}
 
-	p.text(cmp.Or(d.Long, d.Short))
+	p.text(p.paragraphs(cmp.Or(d.Long, d.Short)))
 
 	if d.Deprecated != "" {
-		p.text("Deprecated: " + d.Deprecated)
+		p.text(p.paragraphs("Deprecated: " + d.Deprecated))
 	}
 
 	p.section("Usage", strings.Split(d.Usage, "\n"))
@@ -64,13 +66,13 @@ func writePage(w io.Writer, d HelpData, style func(Role, string) string) error {
 		p.section("Arguments", p.rows(d.Args, HelpEntry.plainName, 0))
 	}
 
-	width := 0
+	names := 0
 	for _, e := range slices.Concat(d.Flags, d.GlobalFlags) {
-		width = max(width, e.flagName().width())
+		names = max(names, e.flagName().width())
 	}
 
-	p.section("Flags", p.rows(d.Flags, HelpEntry.flagName, width))
-	p.section("Global Flags", p.rows(d.GlobalFlags, HelpEntry.flagName, width))
+	p.section("Flags", p.rows(d.Flags, HelpEntry.flagName, names))
+	p.section("Global Flags", p.rows(d.GlobalFlags, HelpEntry.flagName, names))
 
 	_, err := w.Write(p.out.Bytes())
 
@@ -81,6 +83,7 @@ func writePage(w io.Writer, d HelpData, style func(Role, string) string) error {
 type helpPage struct {
 	out   bytes.Buffer
 	style func(Role, string) string
+	width int // columns, or 0 for no limit
 }
 
 func (p *helpPage) text(text string) {
@@ -107,6 +110,13 @@ type entryName struct{ indent, name, value string }
 
 func (n entryName) width() int { return len(n.indent + n.name + n.value) }
 
+const (
+	sectionIndent = 2
+	columnGap     = 3
+	narrowest     = 20 // columns that help text needs beside the names
+	belowIndent   = 6  // for help text that goes below its name instead
+)
+
 // rows lines up names and their help text in two columns. Widths are measured
 // before styling, which adds characters that don't show.
 func (p *helpPage) rows(entries []HelpEntry, name func(HelpEntry) entryName, width int) []string {
@@ -114,13 +124,25 @@ func (p *helpPage) rows(entries []HelpEntry, name func(HelpEntry) entryName, wid
 		width = max(width, name(e).width())
 	}
 
+	column := sectionIndent + width + columnGap
+	below := p.width > 0 && p.width-column < narrowest
+
+	if below {
+		column = belowIndent
+	}
+
 	lines := make([]string, len(entries))
 
 	for i, e := range entries {
 		n := name(e)
-		padding := strings.Repeat(" ", width-n.width())
-		line := n.indent + p.style(RoleName, n.name) + n.value + padding + "   " + p.details(e)
-		lines[i] = strings.TrimRight(line, " ")
+		gap := strings.Repeat(" ", width-n.width()+columnGap)
+
+		if below {
+			gap = "\n" + strings.Repeat(" ", belowIndent)
+		}
+
+		help := strings.Join(p.details(e, p.width-column), "\n"+strings.Repeat(" ", column))
+		lines[i] = strings.TrimRight(n.indent+p.style(RoleName, n.name)+n.value+gap+help, " \n")
 	}
 
 	return lines
@@ -141,31 +163,113 @@ func (e HelpEntry) flagName() entryName {
 	return n
 }
 
-func (p *helpPage) details(e HelpEntry) string {
-	var parts []string
+// details returns an entry's help text in lines of up to room columns.
+func (p *helpPage) details(e HelpEntry, room int) []string {
+	muted := func(text string) string { return p.style(RoleMuted, text) }
+	plain := func(text string) string { return text }
+	t := &wrapped{room: room, limited: p.width > 0}
 
 	if e.Help != "" {
-		parts = append(parts, e.Help)
+		t.add(e.Help, plain)
 	}
 
 	if len(e.Choices) > 0 {
-		parts = append(parts, p.style(RoleMuted, "("+strings.Join(e.Choices, ", ")+")"))
+		t.addWhole("("+strings.Join(e.Choices, ", ")+")", muted)
 	}
 
 	if e.Required {
-		parts = append(parts, "(required)")
+		t.addWhole("(required)", plain)
 	}
 
 	if e.Default != "" {
-		parts = append(parts, p.style(RoleMuted, "(default "+e.Default+")"))
+		t.addWhole("(default "+e.Default+")", muted)
 	}
 
 	if len(e.Env) > 0 {
-		parts = append(parts, p.style(RoleMuted, "[$"+strings.Join(e.Env, ", $")+"]"))
+		t.addWhole("[$"+strings.Join(e.Env, ", $")+"]", muted)
 	}
 
-	return strings.Join(parts, " ")
+	return t.lines
 }
+
+// paragraphs wraps the lines that are too long, and keeps their indentation.
+func (p *helpPage) paragraphs(text string) string {
+	if p.width == 0 {
+		return text
+	}
+
+	var lines []string
+
+	for line := range strings.SplitSeq(strings.TrimSpace(text), "\n") {
+		words := strings.TrimLeft(line, " ")
+		indent := line[:len(line)-len(words)]
+		t := &wrapped{room: p.width - len(indent), limited: true}
+		t.add(words, func(text string) string { return text })
+		lines = append(lines, indent+strings.Join(t.lines, "\n"+indent))
+	}
+
+	return strings.Join(lines, "\n")
+}
+
+// wrapped is text broken into lines at spaces. It counts a character as one
+// column. A word longer than a line stays in one piece.
+type wrapped struct {
+	room    int
+	limited bool
+	lines   []string
+	used    int // columns of the last line
+}
+
+// add appends text after a space. style is applied to the part on each line.
+func (t *wrapped) add(text string, style func(string) string) {
+	var words []string // of this text, on the last line
+
+	flush := func() {
+		if len(words) == 0 {
+			return
+		}
+
+		last := &t.lines[len(t.lines)-1]
+		if *last != "" {
+			*last += " "
+		}
+
+		*last += style(strings.Join(words, " "))
+		words = nil
+	}
+
+	for word := range strings.SplitSeq(text, " ") {
+		size := utf8.RuneCountInString(word)
+
+		if len(t.lines) == 0 || !t.fits(size) {
+			flush()
+
+			t.lines, t.used = append(t.lines, ""), 0
+		}
+
+		if t.used > 0 {
+			t.used++
+		}
+
+		t.used += size
+		words = append(words, word)
+	}
+
+	flush()
+}
+
+// addWhole is add for text that reads best in one piece, if a line can hold it.
+func (t *wrapped) addWhole(text string, style func(string) string) {
+	size := utf8.RuneCountInString(text)
+	if len(t.lines) > 0 && !t.fits(size) && size <= t.room {
+		t.lines, t.used = append(t.lines, ""), 0
+	}
+
+	t.add(text, style)
+}
+
+// fits reports whether a word fits on the last line. An empty line takes any.
+func (t *wrapped) fits(size int) bool { return !t.limited || t.used == 0 || t.used+1+size <= t.room }
 
 // wantsHelp reports whether to show help instead of running a command.
 func (s *session) wantsHelp() bool {
@@ -177,7 +281,9 @@ func (s *session) wantsHelp() bool {
 func (s *session) writeHelp(w io.Writer) error {
 	write := s.app.Help
 	if write == nil {
-		write = func(w io.Writer, d HelpData) error { return writePage(w, d, s.styler(s.inv.StdoutTTY)) }
+		write = func(w io.Writer, d HelpData) error {
+			return writePage(w, d, s.styler(s.inv.StdoutTTY), s.width(s.inv.StdoutTTY))
+		}
 	}
 
 	if err := write(w, s.helpData()); err != nil {

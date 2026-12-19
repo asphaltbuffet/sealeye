@@ -7,6 +7,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -211,5 +212,82 @@ func TestHelpThatCannotBeWritten(t *testing.T) {
 	got := newTestApp().Invoke(t.Context(), sealeye.Invocation{Stdout: brokenWriter{}})
 	if got.Code != 1 || got.Err == nil {
 		t.Errorf("got %+v", got)
+	}
+}
+
+// wideApp has help text that is longer than most terminals are wide.
+func wideApp() *sealeye.App {
+	return appOf(&sealeye.Command[values, sealeye.None]{
+		Name:  "do",
+		Short: "unused",
+		Long: "The first paragraph is longer than the terminal is wide.\n\n" +
+			"    an indented line that is also too long for it\nshort",
+		Examples: []string{"do this example has many words but must stay on one line"},
+		Input: func(b *sealeye.Binder, in *values) {
+			in.A = "north"
+			b.Form(sealeye.Arg(&in.B, "what").Optional().Help("a description of this argument that needs two lines"))
+			b.Flag(&in.A, "site", "s", "where you saw", sealeye.OneOf("north", "south", "east", "west"))
+		},
+		Run: func(context.Context, *sealeye.IO, values) (sealeye.None, error) { return sealeye.None{}, nil },
+	})
+}
+
+func TestHelpWrapsOnATerminal(t *testing.T) {
+	t.Parallel()
+
+	at := func(width int, change func(*sealeye.Invocation)) string {
+		inv := onTerminal(args("do --help"))
+		inv.Size = func() (int, int) { return width, 24 }
+		change(&inv)
+
+		app := wideApp()
+		app.UI = markUI{}
+
+		return invoke(t, app, inv).stdout
+	}
+	nothing := func(*sealeye.Invocation) {}
+
+	got := at(50, nothing)
+	for _, want := range []string{
+		"The first paragraph is longer than the terminal is\nwide.\n",
+		"\n    an indented line that is also too long for it\nshort\n",
+		"\n  demo do this example has many words but must stay on one line\n",
+		"   where you saw\n" + strings.Repeat(" ", 22) + "«muted:(north, south, east, west)»\n" +
+			strings.Repeat(" ", 22) + "«muted:(default north)»\n",
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("%q is missing from:\n%s", want, got)
+		}
+	}
+
+	// Too narrow for two columns: the text goes below the name.
+	if got = at(
+		30,
+		nothing,
+	); !strings.Contains(
+		got,
+		"«name:-s, --site» string\n      where you saw «muted:(north,»\n      «muted:south,",
+	) {
+		t.Errorf("at 30 columns:\n%s", got)
+	}
+
+	for width := 1; width < 100; width++ {
+		words := strings.Fields(marks.ReplaceAllString(at(width, nothing), "$1"))
+		if whole := strings.Fields(marks.ReplaceAllString(at(1000, nothing), "$1")); !slices.Equal(words, whole) {
+			t.Fatalf("at %d columns the words change:\n%q\n%q", width, words, whole)
+		}
+	}
+
+	// A pipe has no width, and neither has a terminal that doesn't tell.
+	const whole = "where you saw (north, south, east, west) (default north)\n"
+
+	for name, change := range map[string]func(*sealeye.Invocation){
+		"pipe":         func(inv *sealeye.Invocation) { inv.StdoutTTY = false },
+		"no size":      func(inv *sealeye.Invocation) { inv.Size = nil },
+		"unknown size": func(inv *sealeye.Invocation) { inv.Size = func() (int, int) { return 0, 0 } },
+	} {
+		if got = marks.ReplaceAllString(at(50, change), "$1"); !strings.Contains(got, whole) {
+			t.Errorf("%s:\n%s", name, got)
+		}
 	}
 }
