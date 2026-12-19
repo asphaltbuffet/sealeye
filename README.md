@@ -432,9 +432,10 @@ To rename or remove `completion`, `man` or a built-in flag, start from `sealeye.
 The tools come from a Nix dev shell. Use `direnv allow`, or `nix develop`, then:
 
 ```sh
-mise run dev   # lint and test
-mise run fmt   # format
-mise run gifs  # record docs/images again
+just dev   # lint and test
+just fmt   # format
+just gifs  # record docs/images again
+just       # list the other recipes
 ```
 
 ## Licence

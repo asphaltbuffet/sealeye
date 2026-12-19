@@ -23,7 +23,11 @@
             gopls
             golangci-lint
             gotestsum
-            mise
+            govulncheck
+            just
+            changie
+            actionlint
+            alejandra
             jujutsu
             jjui
             gh
@@ -39,10 +43,6 @@
             zsh
             nixd
           ];
-
-          shellHook = ''
-            mise trust --quiet
-          '';
         };
       }
     );
