@@ -23,7 +23,12 @@
             gopls
             golangci-lint
             gotestsum
-            mise
+            govulncheck
+            just
+            changie
+            actionlint
+            shellcheck # actionlint uses it too
+            alejandra
             jujutsu
             jjui
             gh
@@ -39,10 +44,6 @@
             zsh
             nixd
           ];
-
-          shellHook = ''
-            mise trust --quiet
-          '';
         };
       }
     );

@@ -17,18 +17,26 @@ Single-context: one `GLOSSARY.md` and `docs/adr/` at the repo root. See `docs/ag
 ## Development
 
 All tools come from the dev shell in `flake.nix`. Enter it with `direnv` or `nix develop`, or
-prefix a command: `nix develop --command mise run dev`. `mise` only runs tasks; don't add tools
-to it.
+prefix a command: `nix develop --command just dev`. `just` only runs tasks, and `flake.lock` is the
+only place that pins tools: don't name a tool's version anywhere else.
 
-- `mise run dev`: lint, then test with the race detector
-- `mise run fmt`: format Go and Nix
+- `just dev`: lint, then test with the race detector
+- `just fmt`: format Go, Nix and the justfile
+- `just`: list the other recipes
 - `go test . -run Help -update`: accept changed help pages in `testdata/help`
 - `go test ./examples/harbor -run Help -update`: the same for the example
 - `go test . -run ManPage -update`: accept a changed manual page in `testdata/man`
-- `mise run gifs`: record `docs/images` again, after a change to how things look
+- `just gifs`: record `docs/images` again, after a change to how things look
 
 The README quotes `examples/harbor`, and a test there compares them: code after `<!-- harbor: FILE.go -->`,
 output after `<!-- harbor -->`. Judge and document looks with it.
+
+### Releases
+
+- `changie new`: describe a change that users would notice, in the same pull request
+- `just pre-release <major|minor|patch>`: collect the fragments; open a pull request with the result.
+  At v0.x, breaking changes are `minor` and the rest are `patch`.
+- `just release`: tag and publish. Only the owner runs it, since a published version is final.
 
 ## Rules for the code
 
@@ -61,3 +69,4 @@ output after `<!-- harbor -->`. Judge and document looks with it.
 | `version/`, `sealeyetest/` | build version, test helpers |
 | `viperconfig/`, `charmui/` | Viper, the Charm look |
 | `examples/harbor/`, `docs/tapes/` | the example program, and recordings of it |
+| `justfile`, `tools/`, `.changes/` | tasks, the longer ones as scripts; release notes |

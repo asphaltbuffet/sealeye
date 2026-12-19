@@ -1,7 +1,7 @@
 Print a script that lets your shell complete harbor's commands, flags and values.
 
 bash, in ~/.bashrc:
-  source <(harbor completion bash)
+  eval "$(harbor completion bash)"
 
 zsh, in ~/.zshrc, after compinit:
   source <(harbor completion zsh)
