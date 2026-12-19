@@ -1,0 +1,183 @@
+// Package charmui gives a sealeye app its looks: spinners, progress bars and
+// colour, styled with Lip Gloss. It uses only the terminal's own 16 colours.
+//
+//	app := &sealeye.App{Name: "hello", UI: charmui.New()}
+package charmui
+
+import (
+	"fmt"
+	"strings"
+	"time"
+	"unicode"
+
+	"charm.land/lipgloss/v2"
+	"github.com/charmbracelet/x/ansi"
+
+	"github.com/asphaltbuffet/sealeye"
+)
+
+// New returns the default look.
+func New() sealeye.UI {
+	plain := lipgloss.NewStyle()
+
+	return &look{
+		roles: map[sealeye.Role]lipgloss.Style{
+			sealeye.RoleHeading: plain.Bold(true),
+			sealeye.RoleName:    plain.Foreground(lipgloss.Cyan),
+			sealeye.RoleMuted:   plain.Faint(true),
+			sealeye.RoleWarning: plain.Foreground(lipgloss.Yellow),
+			sealeye.RoleError:   plain.Foreground(lipgloss.Red),
+		},
+		faint:  plain.Faint(true),
+		active: plain.Foreground(lipgloss.Cyan),
+		good:   plain.Foreground(lipgloss.Green),
+		bad:    plain.Foreground(lipgloss.Red),
+	}
+}
+
+type look struct {
+	roles                    map[sealeye.Role]lipgloss.Style
+	faint, active, good, bad lipgloss.Style
+}
+
+func (l *look) Style(role sealeye.Role, text string) string { return l.roles[role].Render(text) }
+
+const (
+	spinner      = "⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏"
+	spinnerSpeed = 100 * time.Millisecond
+	barCells     = 20
+	ellipsis     = "…"
+	markWidth    = 2 // a mark and a space
+	percent      = 100
+)
+
+// Frame draws one line for each row: a mark, the label and detail, then a bar if
+// the total is known, and the time.
+func (l *look) Frame(f sealeye.Frame) string {
+	paint := func(style lipgloss.Style, text string) string {
+		if !f.Color || text == "" {
+			return text
+		}
+
+		return style.Render(text)
+	}
+
+	bodies, longest := make([]string, len(f.Rows)), 0
+
+	for i, r := range f.Rows {
+		body, detail := clean(r.Label), ""
+		if r.Detail != "" {
+			detail = paint(l.faint, " "+clean(r.Detail))
+		}
+
+		if r.State == sealeye.StateWaiting {
+			body = paint(l.faint, body)
+		}
+
+		body += detail
+
+		bodies[i], longest = body, max(longest, ansi.StringWidth(body))
+	}
+
+	// Give up the bars first, then part of the labels.
+	withBar := true
+
+	room := f.Width - markWidth - widestEnd(f.Rows, withBar)
+	if longest > room {
+		withBar = false
+		room = f.Width - markWidth - widestEnd(f.Rows, withBar)
+	}
+
+	longest = min(longest, max(room, 1))
+	lines := make([]string, 0, len(f.Rows)+1)
+
+	for i, r := range f.Rows {
+		body := ansi.Truncate(bodies[i], longest, ellipsis)
+		padding := strings.Repeat(" ", longest-ansi.StringWidth(body))
+		bar, rest := end(r, withBar)
+
+		line := l.mark(r.State, f.Elapsed, paint) + " " + body + padding + paint(l.active, bar) + rest
+		lines = append(lines, strings.TrimRight(line, " "))
+	}
+
+	if f.Hidden > 0 {
+		lines = append(lines, paint(l.faint, fmt.Sprintf("  and %d more", f.Hidden)))
+	}
+
+	for i, line := range lines {
+		lines[i] = ansi.Truncate(line, f.Width, ellipsis)
+	}
+
+	return strings.Join(lines, "\n")
+}
+
+func (l *look) mark(state sealeye.State, elapsed time.Duration, paint func(lipgloss.Style, string) string) string {
+	switch state {
+	case sealeye.StateRunning:
+		marks := []rune(spinner)
+
+		return paint(l.active, string(marks[int(elapsed/spinnerSpeed)%len(marks)]))
+	case sealeye.StateDone:
+		return paint(l.good, "✓")
+	case sealeye.StateFailed:
+		return paint(l.bad, "✗")
+	case sealeye.StateWaiting:
+	}
+
+	return paint(l.faint, "·")
+}
+
+func widestEnd(rows []sealeye.Row, withBar bool) int {
+	widest := 0
+
+	for _, r := range rows {
+		bar, rest := end(r, withBar)
+		widest = max(widest, ansi.StringWidth(bar+rest))
+	}
+
+	return widest
+}
+
+// end returns what follows a row's label: the bar, then the percentage and time.
+func end(r sealeye.Row, withBar bool) (string, string) {
+	if r.State == sealeye.StateWaiting {
+		return "", ""
+	}
+
+	bar, rest := "", "  "+short(r.Elapsed)
+
+	if r.State == sealeye.StateRunning && r.Total > 0 {
+		part := min(max(float64(r.Current)/float64(r.Total), 0), 1)
+		rest = fmt.Sprintf(" %3d%%", int(part*percent)) + rest
+
+		if withBar {
+			cells := int(part * barCells)
+			bar = "  " + strings.Repeat("█", cells) + strings.Repeat("░", barCells-cells)
+		}
+	}
+
+	return bar, rest
+}
+
+// short writes a duration in a few characters.
+func short(d time.Duration) string {
+	switch {
+	case d < time.Minute:
+		return fmt.Sprintf("%.1fs", d.Truncate(spinnerSpeed).Seconds())
+	case d < time.Hour:
+		return fmt.Sprintf("%dm%02ds", d/time.Minute, d%time.Minute/time.Second)
+	default:
+		return fmt.Sprintf("%dh%02dm", d/time.Hour, d%time.Hour/time.Minute)
+	}
+}
+
+// clean keeps a label on one line and stops it from controlling the terminal.
+func clean(text string) string {
+	return strings.Map(func(r rune) rune {
+		if unicode.IsControl(r) {
+			return ' '
+		}
+
+		return r
+	}, text)
+}
