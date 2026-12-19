@@ -23,6 +23,9 @@ type Invocation struct {
 	// Source, if set, supplies settings instead of the app's config file,
 	// unless the command line chooses a file.
 	Source Source
+
+	// Answer, if set, answers prompts in place of a person at a terminal.
+	Answer func(question string) (answer string, ok bool)
 }
 
 // Resolve reads a command line and returns the command's input, converted and

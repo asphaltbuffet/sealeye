@@ -21,6 +21,7 @@ type IO struct {
 	Err io.Writer
 
 	session *session
+	lines   *bufio.Reader // In, for prompts
 }
 
 // NewIO returns an IO for calling a handler directly. Args is ignored.
@@ -44,7 +45,8 @@ func (s *session) newIO() *IO {
 	}
 
 	// Prompts read ahead, so a handler must read from the same buffer.
-	streams.In = bufio.NewReader(streams.In)
+	streams.lines = bufio.NewReader(streams.In)
+	streams.In = streams.lines
 
 	return streams
 }
@@ -63,7 +65,11 @@ func (s *IO) JSON() bool { return s.session.json() }
 func (s *IO) Plain() bool { return s.session.globals.plain }
 
 // Interactive reports whether there is someone to answer a question.
-func (s *IO) Interactive() bool { return s.session.inv.StdinTTY && s.session.inv.StderrTTY }
+func (s *IO) Interactive() bool {
+	inv := s.session.inv
+
+	return inv.Answer != nil || inv.StdinTTY && inv.StderrTTY
+}
 
 // Getenv returns an environment variable and whether it is set.
 func (s *IO) Getenv(name string) (string, bool) { return s.session.getenv(name) }
