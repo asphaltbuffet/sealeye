@@ -118,6 +118,25 @@ func (d *display) resume(answered bool) {
 	}
 }
 
+// abandon removes the display for good, because the program is about to exit. It
+// doesn't wait long for the lock, which a write to a stopped terminal may hold.
+func (d *display) abandon() {
+	const (
+		tries = 10
+		pause = 10 * time.Millisecond
+	)
+
+	for range tries {
+		if d.mu.TryLock() { // and keep it, so that nothing is drawn again
+			d.clear()
+
+			return
+		}
+
+		time.Sleep(pause)
+	}
+}
+
 // draw replaces the last picture with a new one, in a single write.
 func (d *display) draw() {
 	if d.paused > 0 {

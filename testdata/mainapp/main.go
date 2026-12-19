@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/asphaltbuffet/sealeye"
+	"github.com/asphaltbuffet/sealeye/charmui"
 )
 
 type none = sealeye.None
@@ -52,7 +53,47 @@ func main() {
 
 			return "", nil
 		}),
+		command("load", func(ctx context.Context, io *sealeye.IO) (string, error) {
+			return "result", io.Do(ctx, "Loading", func(context.Context, *sealeye.Task) error {
+				time.Sleep(350 * time.Millisecond)
+
+				return nil
+			})
+		}),
+		command("load-until-cancelled", func(ctx context.Context, io *sealeye.IO) (string, error) {
+			return "", io.Do(ctx, "Loading", func(ctx context.Context, _ *sealeye.Task) error {
+				<-ctx.Done()
+
+				return ctx.Err()
+			})
+		}),
+		command("load-forever", func(ctx context.Context, io *sealeye.IO) (string, error) {
+			return "", io.Do(ctx, "Loading", func(ctx context.Context, _ *sealeye.Task) error {
+				<-ctx.Done()
+				io.Status("ignoring")
+				time.Sleep(time.Minute)
+
+				return nil
+			})
+		}),
+		command("load-secret", func(ctx context.Context, io *sealeye.IO) (string, error) {
+			secret := ""
+
+			err := io.Do(ctx, "Loading", func(ctx context.Context, _ *sealeye.Task) error {
+				time.Sleep(150 * time.Millisecond)
+
+				var err error
+				secret, err = io.Secret(ctx, "Token", "")
+				time.Sleep(250 * time.Millisecond)
+
+				return err
+			})
+
+			return fmt.Sprintf("%d characters", len(secret)), err
+		}),
 	}}
+
+	app.UI = charmui.New()
 
 	if os.Getenv("DEMO_BROKEN") != "" {
 		app.Commands = append(app.Commands, command("ok", nil), command("", nil))

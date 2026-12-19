@@ -44,7 +44,7 @@ func (r *recorder) String() string {
 	return r.buf.String()
 }
 
-var escape = regexp.MustCompile(`^\x1b\[([0-9]*)([A-Z])`)
+var escape = regexp.MustCompile(`^\x1b\[([0-9;]*)([A-Za-z])`)
 
 // screen returns what a terminal shows after output, including lines that
 // scrolled off the top. It knows only the codes that a display may use.
@@ -59,6 +59,7 @@ func screen(t *testing.T, output string, height int) []string {
 			output = output[len(code[0]):]
 
 			switch code[2] {
+			case "m": // colour
 			case "A":
 				n, _ := strconv.Atoi(code[1])
 				row = max(row-max(n, 1), len(lines)-height, 0) // the cursor can't leave the screen

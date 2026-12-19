@@ -15,7 +15,10 @@ type Outcome struct {
 // Invoke runs a command line and writes its result or error. It doesn't touch
 // the process: everything it uses is in inv.
 func (a *App) Invoke(ctx context.Context, inv Invocation) Outcome {
-	s := a.newSession(inv)
+	return a.newSession(inv).invoke(ctx)
+}
+
+func (s *session) invoke(ctx context.Context) Outcome {
 	s.parse()
 
 	streams := s.newIO()
