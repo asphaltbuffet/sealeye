@@ -23,11 +23,16 @@ to it.
 - `mise run dev`: lint, then test with the race detector
 - `mise run fmt`: format Go and Nix
 - `go test . -run Help -update`: accept changed help pages in `testdata/help`
+- `go test ./examples/harbor -run Help -update`: the same for the example
+- `mise run gifs`: record `docs/images` again, after a change to how things look
+
+The README quotes `examples/harbor`, and a test there compares them: code after `<!-- harbor: FILE.go -->`,
+output after `<!-- harbor -->`. Judge and document looks with it.
 
 ## Rules for the code
 
-- No dependency on Cobra, pflag, Kong or Fang. Only `viperconfig` may import Viper, and only
-  `charmui` may import Charm packages.
+- No dependency on Cobra, pflag, Kong or Fang. In the library, only `viperconfig` may
+  import Viper, and only `charmui` may import Charm packages. The example may use Viper.
 - Only `main.go` may use the process's arguments, environment, streams, signals or exit. A
   test enforces this.
 - A run never writes to an `App`, `Group` or `Command`. Run state lives in `session`.
@@ -51,3 +56,4 @@ to it.
 | `ui.go`, `progress.go`, `display.go` | how things look, tasks, drawing on the terminal |
 | `version/`, `sealeyetest/` | build version, test helpers |
 | `viperconfig/`, `charmui/` | Viper, the Charm look |
+| `examples/harbor/`, `docs/tapes/` | the example program, and recordings of it |

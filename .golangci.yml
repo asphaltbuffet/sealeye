@@ -247,3 +247,11 @@ linters:
       - path: 'sealeyetest/.*_test\.go'
         linters:
           - thelper
+      # Invented data: naming each number would say nothing.
+      - path: 'examples/harbor/data\.go'
+        linters:
+          - mnd
+      # Plain strings read better than constants in an example.
+      - path: 'examples/harbor/'
+        linters:
+          - goconst

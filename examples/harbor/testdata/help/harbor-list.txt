@@ -1,0 +1,24 @@
+list past sightings
+
+Usage:
+  harbor list [flags]
+
+Aliases:
+  list, ls
+
+Examples:
+  harbor list --species grey
+  harbor list --site sandbar --site fog-rock --json
+
+Flags:
+  -m, --min int              only sightings of at least this many seals (default 1)
+      --site strings         only this site; can be repeated (north-pier, sandbar, kelp-point, fog-rock)
+  -s, --species string       only this species (grey, harbor, ringed) [$HARBOR_SPECIES]
+
+Global Flags:
+  -c, --config-file string   config file
+  -h, --help                 show help
+  -j, --json                 print the result as JSON
+      --plain                turn off animation and colour
+  -q, --quiet                show less; repeat to show only errors
+      --version              show the version

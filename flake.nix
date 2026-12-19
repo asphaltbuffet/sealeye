@@ -30,6 +30,8 @@
             ripgrep
             fd
             sd
+            ttyd # vhs needs it
+            vhs
             nixd
           ];
 

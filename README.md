@@ -14,6 +14,8 @@ A Go library for building command-line tools whose commands are easy to test.
 > **Status:** early. The API will change before 1.0. Shell completion and man pages aren't
 > written yet.
 
+![A survey of four sites: two run at a time, with a bar or a spinner for each](docs/images/survey.gif)
+
 Needs Go 1.27 or later.
 
 ```sh
@@ -120,6 +122,33 @@ Tests can run in parallel. They start with an empty environment, no config and n
 options such as `Env`, `Config`, `Stdin` and `Answer` add what a test needs. A handler is an
 ordinary function, and `sealeyetest.IO` gives it an `IO` when you want to call it directly.
 
+## A bigger example
+
+[`examples/harbor`](examples/harbor) is a make-believe program that uses most of the library. Its
+data is invented and it changes nothing, so try anything:
+
+```sh
+go run ./examples/harbor survey
+go run ./examples/harbor charts fetch --speed 0.5
+go run ./examples/harbor log grey 80
+```
+
+<!-- harbor -->
+```console
+$ harbor list --species grey
+DATE        SITE        SPECIES  COUNT
+2026-05-02  north-pier  grey     14
+2026-05-03  kelp-point  grey     31
+
+$ harbor log walrus 900
+harbor log: <species> "walrus" must be one of: grey, harbor, ringed
+harbor log: <count> 900 must be between 1 and 500
+Usage: harbor log <species> <count> [flags]
+Run 'harbor log --help' for more.
+```
+
+The rest of this page quotes it. Its tests show how to test progress, prompts and config files.
+
 ## Where a value comes from
 
 The command line, then the environment, then the config file, then the default. Environment
@@ -129,14 +158,31 @@ environment variable counts as unset.
 The `viperconfig` package reads config files with [Viper](https://github.com/spf13/viper):
 
 ```go
-Config: viperconfig.New("config-file", "c", func(v *viper.Viper, path string, getenv func(string) (string, bool)) error {
-	if path == "" {
-		home, _ := getenv("HOME")
-		path = filepath.Join(home, ".hello.toml")
+Config: viperconfig.New("config-file", "c", loadConfig),
+```
+
+<!-- harbor: main.go -->
+```go
+func loadConfig(v *viper.Viper, path string, getenv func(string) (string, bool)) error {
+	if path != "" {
+		v.SetConfigFile(path)
+
+		return v.ReadInConfig()
 	}
-	v.SetConfigFile(path)
-	return v.ReadInConfig()
-}),
+
+	home, ok := getenv("HOME")
+	if !ok {
+		return nil
+	}
+
+	v.SetConfigFile(filepath.Join(home, ".harbor.toml"))
+
+	if err := v.ReadInConfig(); !errors.Is(err, fs.ErrNotExist) {
+		return err
+	}
+
+	return nil
+}
 ```
 
 `viperconfig.From(io)` gives a handler the `*viper.Viper` for settings that aren't flags. If your app
@@ -148,39 +194,109 @@ Programs that don't import it don't link Viper.
 
 `Min`, `Max`, `Range`, `OneOf`, `NotEmpty` and your own `Check(func(T) error)` go last when you declare a flag
 or argument. `Each(...)` applies rules to every value of a repeated flag, and
-`IfSet(...)` to an optional one held in a pointer:
+`IfSet(...)` to an optional one held in a pointer. These are the flags of `harbor list`:
 
+<!-- harbor: list.go -->
 ```go
-b.Flag(&in.Tags, "tag", "t", "labels", sealeye.Each(sealeye.NotEmpty()))
-b.Flag(&in.Timeout, "timeout", "", "time limit", sealeye.IfSet(sealeye.Min(time.Second)))
+in.Min = 1
+b.Flag(&in.Species, "species", "s", "only this species", sealeye.OneOf(allSpecies()...)).
+	Env("HARBOR_SPECIES").
+	Config("list.species")
+b.Flag(&in.Sites, "site", "", "only this site; can be repeated", sealeye.Each(sealeye.OneOf(allSites()...)))
+b.Flag(&in.Min, "min", "m", "only sightings of at least this many seals", sealeye.Min(1))
 ```
 
 ## Progress
 
 `Do` shows that something is going on. It is a spinner until the task knows its total, and
-then a bar. A task is also a writer, so it can follow a copy:
+then a bar:
 
+<!-- harbor: charts.go -->
 ```go
-err := io.Do(ctx, "Downloading", func(ctx context.Context, task *sealeye.Task) error {
-	task.Total(resp.ContentLength)
-	_, err := fileio.Copy(file, fileio.TeeReader(resp.Body, task))
-	return err
+err := io.Do(ctx, "Fetching charts", func(ctx context.Context, task *sealeye.Task) error {
+	// A spinner, until it's known how many charts there are.
+	task.Detail("asking for the list")
+
+	if err := pause(ctx, findCharts, in.Speed); err != nil {
+		return err
+	}
+
+	// Now a bar.
+	task.Detail("")
+	task.Total(chartCount)
+
+	for chart := 1; chart <= chartCount; chart++ {
+		if err := pause(ctx, fetchOneTime, in.Speed); err != nil {
+			return err
+		}
+
+		task.Add(1)
+
+		if chart == oldChart {
+			io.Warn("chart %d is out of date", chart)
+		}
+	}
+
+	return nil
 })
 ```
 
-(`fileio` is the standard `io` package, renamed because the handler's `io` hides it.)
+![A spinner that becomes a progress bar, with a warning above it](docs/images/charts.gif)
+
+To follow a copy, give the task to `io.TeeReader`.
 
 `Tasks` shows several rows, which may run in parallel:
 
+<!-- harbor: survey.go -->
 ```go
 err := io.Tasks(ctx, func(ctx context.Context, list *sealeye.TaskList) error {
-	one, two := list.Add("Part 1"), list.Add("Part 2")
-	one.Start()
-	one.Done("280")
-	two.Start()
-	two.Fail("got 9, expected 8")
-	return nil
+	tasks := make([]*sealeye.Task, len(todo))
+	for i, c := range todo {
+		tasks[i] = list.Add(c.site)
+	}
+
+	var wg sync.WaitGroup
+
+	boats := make(chan struct{}, in.Boats)
+
+	for i, c := range todo {
+		boats <- struct{}{} // wait until a boat is free
+
+		if ctx.Err() != nil {
+			break
+		}
+
+		tasks[i].Start()
+		wg.Go(func() {
+			result.Sites[i] = visit(ctx, tasks[i], c, in.Speed)
+			<-boats
+		})
+	}
+
+	wg.Wait()
+
+	return ctx.Err()
 })
+```
+
+In a pipe, or with `--plain`, the same survey prints lines:
+
+<!-- harbor -->
+```console
+$ harbor survey
+north-pier
+sandbar
+north-pier: done (14 seals)
+kelp-point
+sandbar: done (25 seals)
+fog-rock
+fog-rock: failed (too foggy to count)
+kelp-point: done (31 seals)
+north-pier  14 seals
+sandbar     25 seals
+kelp-point  31 seals
+fog-rock    too foggy to count
+harbor: 1 of 4 sites failed
 ```
 
 Animation and colour need a `UI`. `charmui` is one, styled with
@@ -208,6 +324,14 @@ colour, also in help and messages.
 | `sealeye.KeepResult(err)` | the message; the result is printed too | 1, or the code in `err` |
 | `sealeye.Exit(n)` | nothing; the result is still printed | n |
 | Ctrl+C | nothing | 130 |
+
+`KeepResult` is how the survey above printed its counts as well as an error:
+
+<!-- harbor: survey.go -->
+```go
+// The other counts are still good, so print them too.
+return result, sealeye.KeepResult(fmt.Errorf("%d of %d sites failed", failed, len(todo)))
+```
 
 ## Quiet and JSON
 
@@ -239,6 +363,7 @@ The tools come from a Nix dev shell. Use `direnv allow`, or `nix develop`, then:
 ```sh
 mise run dev   # lint and test
 mise run fmt   # format
+mise run gifs  # record docs/images again
 ```
 
 ## Licence

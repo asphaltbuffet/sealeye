@@ -1,0 +1,22 @@
+Watch seals from the harbor.
+
+This is an example program for the Sealeye library. Its data is invented,
+and it changes nothing on your computer.
+
+Usage:
+  harbor <command> [flags]
+
+Available Commands:
+  charts   work with sea charts
+  list     list past sightings
+  log      pretend to log a sighting
+  login    ask for a token, then throw it away
+  survey   count the seals at every site
+
+Global Flags:
+  -c, --config-file string   config file
+  -h, --help                 show help
+  -j, --json                 print the result as JSON
+      --plain                turn off animation and colour
+  -q, --quiet                show less; repeat to show only errors
+      --version              show the version

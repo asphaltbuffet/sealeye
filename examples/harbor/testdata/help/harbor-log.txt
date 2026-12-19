@@ -1,0 +1,24 @@
+pretend to log a sighting
+
+Usage:
+  harbor log <species> <count> [flags]
+
+Examples:
+  harbor log grey 12 --site sandbar
+  harbor log harbor 80 --yes
+
+Arguments:
+  <species>   what you saw (grey, harbor, ringed)
+  <count>     how many you saw
+
+Flags:
+      --site string          where you saw them (north-pier, sandbar, kelp-point, fog-rock) (default north-pier)
+  -y, --yes                  don't ask about large counts
+
+Global Flags:
+  -c, --config-file string   config file
+  -h, --help                 show help
+  -j, --json                 print the result as JSON
+      --plain                turn off animation and colour
+  -q, --quiet                show less; repeat to show only errors
+      --version              show the version
