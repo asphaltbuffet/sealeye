@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"os"
+	"path/filepath"
 	"regexp"
 	"strings"
 	"testing"
@@ -11,35 +12,48 @@ import (
 	"github.com/asphaltbuffet/sealeye"
 )
 
-// The README quotes this program. A Go block after the comment
+// The README and the guides quote this program. A Go block after the comment
 // "harbor: FILE.go" must appear in that file, and a console block after the
 // comment "harbor" must be what the program prints.
-func TestReadme(t *testing.T) {
+func TestGuides(t *testing.T) {
 	t.Parallel()
 
-	readme, err := os.ReadFile("../../README.md")
+	pages, err := filepath.Glob("../../docs/*.md")
 	if err != nil {
 		t.Fatal(err)
 	}
 
 	block := regexp.MustCompile("(?s)<!-- harbor(?:: (\\S+))? -->\n```(\\w+)\n(.*?)```")
-
 	seen := map[string]int{}
 
-	for _, found := range block.FindAllStringSubmatch(string(readme), -1) {
-		file, language, text := found[1], found[2], found[3]
-		seen[language]++
+	for _, name := range append(pages, "../../README.md", "README.md") {
+		page, readErr := os.ReadFile(name)
+		if readErr != nil {
+			t.Fatal(readErr)
+		}
 
-		if language == "go" {
-			checkSnippet(t, file, text)
-		} else {
-			checkSession(t, text)
+		blocks := block.FindAllStringSubmatch(string(page), -1)
+		if marks := strings.Count(string(page), "<!-- harbor"); len(blocks) != marks {
+			t.Errorf("%s: found %d blocks for %d marks", name, len(blocks), marks)
+		}
+
+		for _, found := range blocks {
+			file, language, text := found[1], found[2], found[3]
+			seen[language]++
+
+			switch language {
+			case "go":
+				checkSnippet(t, file, text)
+			case "console":
+				checkSession(t, text)
+			default:
+				t.Errorf("%s: can't check a %s block", name, language)
+			}
 		}
 	}
 
-	if marks := strings.Count(string(readme), "<!-- harbor"); seen["go"] == 0 || seen["console"] == 0 ||
-		seen["go"]+seen["console"] != marks {
-		t.Errorf("found the blocks %v for %d marks", seen, marks)
+	if seen["go"] == 0 || seen["console"] == 0 {
+		t.Errorf("found only the blocks %v", seen)
 	}
 }
 
@@ -74,7 +88,7 @@ func checkSession(t *testing.T, session string) {
 			})
 
 			if strings.TrimSpace(got.String()) != strings.TrimSpace(want) {
-				t.Errorf("harbor %s prints:\n%s\nthe README says:\n%s", line, got.String(), want)
+				t.Errorf("harbor %s prints:\n%s\nthe page says:\n%s", line, got.String(), want)
 			}
 		})
 	}
