@@ -63,3 +63,7 @@ gifs: build
 # Collect the release notes; bump is major, minor or patch
 pre-release bump:
     tools/pre-release.sh {{ quote(bump) }}
+
+# Tag and publish the prepared version
+release:
+    tools/release.sh

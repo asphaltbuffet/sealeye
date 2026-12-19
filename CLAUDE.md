@@ -31,6 +31,13 @@ only place that pins tools: don't name a tool's version anywhere else.
 The README quotes `examples/harbor`, and a test there compares them: code after `<!-- harbor: FILE.go -->`,
 output after `<!-- harbor -->`. Judge and document looks with it.
 
+### Releases
+
+- `changie new`: describe a change that users would notice, in the same pull request
+- `just pre-release <major|minor|patch>`: collect the fragments; open a pull request with the result.
+  At v0.x, breaking changes are `minor` and the rest are `patch`.
+- `just release`: tag and publish. Only the owner runs it, since a published version is final.
+
 ## Rules for the code
 
 - No dependency on Cobra, pflag, Kong or Fang. In the library, only `viperconfig` may
@@ -62,3 +69,4 @@ output after `<!-- harbor -->`. Judge and document looks with it.
 | `version/`, `sealeyetest/` | build version, test helpers |
 | `viperconfig/`, `charmui/` | Viper, the Charm look |
 | `examples/harbor/`, `docs/tapes/` | the example program, and recordings of it |
+| `justfile`, `tools/`, `.changes/` | tasks, the longer ones as scripts; release notes |
