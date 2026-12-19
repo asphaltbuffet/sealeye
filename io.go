@@ -45,6 +45,7 @@ func (s *session) newIO() *IO {
 		streams.Err = io.Discard
 	}
 
+	streams.Err = &displayWriter{display: s.display, out: streams.Err}
 	streams.output = &resultWriter{Writer: streams.Out}
 	streams.Out = streams.output
 
