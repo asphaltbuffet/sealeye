@@ -27,10 +27,11 @@ type App struct {
 	// Config describes the app's config file. Nil means there isn't one.
 	Config *Config
 
-	// Builtins renames or removes the built-in flags. Nil means [DefaultBuiltins].
+	// Builtins renames or removes the built-in flags and commands. Nil means [DefaultBuiltins].
 	Builtins *Builtins
 
-	// Around, if set, wraps every command's Run. Call next to run the command.
+	// Around, if set, wraps the Run of every command in Commands and Root. Call next
+	// to run the command.
 	Around func(ctx context.Context, io *IO, next func(context.Context) error) error
 
 	// UI draws progress and colours text on a terminal. Nil means plain text.
@@ -91,8 +92,15 @@ type None struct{}
 // FlagName names a built-in flag. The zero value removes the flag.
 type FlagName struct{ Long, Short string }
 
-// Builtins names the flags that every command accepts.
-type Builtins struct{ Help, Version, Quiet, JSON, Plain FlagName }
+// Builtins names the flags that every command accepts, and the commands that every
+// app has.
+type Builtins struct {
+	Help, Version, Quiet, JSON, Plain FlagName
+
+	// Completion prints a script for a shell, and Man a manual page. An empty
+	// name removes the command.
+	Completion, Man string
+}
 
 // DefaultBuiltins returns the names used when [App.Builtins] is nil.
 func DefaultBuiltins() Builtins {
@@ -102,6 +110,9 @@ func DefaultBuiltins() Builtins {
 		Quiet:   FlagName{Long: "quiet", Short: "q"},
 		JSON:    FlagName{Long: "json", Short: "j"},
 		Plain:   FlagName{Long: "plain"},
+
+		Completion: "completion",
+		Man:        "man",
 	}
 }
 
@@ -112,6 +123,7 @@ type nodeInfo struct {
 	hidden            bool
 	deprecated        string
 	noConfig          bool
+	builtin           bool // added by the library
 	children          []Node
 	problems          []string     // mistakes visible without binding
 	noResult          bool         // the result is None

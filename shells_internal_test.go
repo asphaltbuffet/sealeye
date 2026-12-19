@@ -102,7 +102,7 @@ func TestProtocol(t *testing.T) {
 		{[]string{"zsh", "do", "--site", "a"}, ":words\nnorth-pier\nkelp point\na\\:b\n$(touch pwned)\nit's \"5\n"},
 		{[]string{"zsh", "do", "--file", ""}, ":files\n"},
 		{[]string{"fish", "do", "--file=x"}, ":files\n"},
-		{[]string{"fish", ""}, ":words\ndo\t\nhelp\tshow help for a command\n"},
+		{[]string{"fish", ""}, ":words\ncompletion\tprint a completion script for your shell\ndo\t\nhelp\tshow help for a command\n"},
 	} {
 		t.Run(strings.Join(tt.args, " "), func(t *testing.T) {
 			t.Parallel()

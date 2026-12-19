@@ -22,19 +22,24 @@ import (
 
 var mainAppDir string // set by TestMain
 
-var buildMainApp = sync.OnceValues(func() (string, error) {
-	binary := filepath.Join(mainAppDir, "mainapp")
+var (
+	buildMainApp     = sync.OnceValues(func() (string, error) { return buildApp("mainapp") })
+	buildCompleteApp = sync.OnceValues(func() (string, error) { return buildApp("completeapp") })
+)
+
+func buildApp(name string) (string, error) {
+	binary := filepath.Join(mainAppDir, name)
 	if runtime.GOOS == "windows" {
 		binary += ".exe"
 	}
 
-	out, err := exec.Command("go", "build", "-o", binary, "./testdata/mainapp").CombinedOutput()
+	out, err := exec.Command("go", "build", "-o", binary, "./testdata/"+name).CombinedOutput()
 	if err != nil {
 		return "", fmt.Errorf("%w\n%s", err, out)
 	}
 
 	return binary, nil
-})
+}
 
 func TestMain(m *testing.M) {
 	dir, err := os.MkdirTemp("", "sealeye")

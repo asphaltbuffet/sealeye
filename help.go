@@ -314,7 +314,7 @@ func (s *session) helpData() HelpData {
 	// The root command's page is also the app's page.
 	if s.call != nil && s.atTop() {
 		d.Short, d.Long = cmp.Or(s.app.Short, d.Short), cmp.Or(s.app.Long, d.Long)
-		d.Commands = commandEntries(s.app.Commands)
+		d.Commands = commandEntries(s.app.nodes())
 
 		if len(d.Commands) > 0 {
 			d.Usage += "\n" + s.path + " <command> [flags]"
@@ -412,7 +412,7 @@ func (a *App) Pages() []HelpData {
 		s.enter(a.Name, a.Root.describe())
 	}
 
-	return append([]HelpData{s.helpData()}, a.pagesUnder(a.Name, a.Commands, false)...)
+	return append([]HelpData{s.helpData()}, a.pagesUnder(a.Name, a.nodes(), false)...)
 }
 
 func (a *App) pagesUnder(path string, nodes []Node, hidden bool) []HelpData {

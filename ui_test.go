@@ -60,7 +60,7 @@ func TestHelpIsStyled(t *testing.T) {
 	app = newTestApp()
 	app.UI = markUI{}
 
-	if got = invoke(t, app, onTerminal(args("--help"))).stdout; !strings.Contains(got, "  «name:add»   add an") {
+	if got = invoke(t, app, onTerminal(args("--help"))).stdout; !strings.Contains(got, "  «name:add»          add an") {
 		t.Errorf("command names are not styled:\n%s", got)
 	}
 }

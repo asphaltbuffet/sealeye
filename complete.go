@@ -55,7 +55,7 @@ func (s *session) complete(ctx context.Context, streams *IO, words []string) (co
 	found, err := s.argValues(ctx, streams)
 
 	if s.canNameCommand() {
-		found.candidates = append(s.commandNames(s.app.Commands), found.candidates...)
+		found.candidates = append(s.commandNames(s.app.nodes()), found.candidates...)
 		found.files = found.files && len(found.candidates) == 0
 	}
 

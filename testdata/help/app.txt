@@ -4,7 +4,8 @@ Usage:
   demo <command> [flags]
 
 Available Commands:
-  add   add an exercise
+  add          add an exercise
+  completion   print a completion script for your shell
 
 Global Flags:
   -h, --help      show help

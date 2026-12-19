@@ -104,10 +104,10 @@ func TestComplete(t *testing.T) {
 		want  []string
 		files bool
 	}{
-		{words: []string{""}, want: []string{"add", "help"}},
+		{words: []string{""}, want: []string{"add", "completion", "help"}},
 		{words: []string{"add", ""}, want: []string{"aoc"}},
 		{words: []string{"a", ""}, want: []string{"aoc"}},
-		{words: []string{"help", ""}, want: []string{"add"}},
+		{words: []string{"help", ""}, want: []string{"add", "completion"}},
 		{words: []string{"help", "add", ""}, want: []string{"aoc"}},
 		{words: []string{"help", "add", "aoc", ""}},
 		{words: []string{"nope", ""}},
@@ -182,10 +182,10 @@ func TestCompleteRoot(t *testing.T) {
 	}
 
 	got, _, _ := completeWords(t, newApp(), "")
-	wantValues(t, got, false, "list", "help", "red", "blue")
+	wantValues(t, got, false, "completion", "list", "help", "red", "blue")
 
 	got, _, _ = completeWords(t, newApp(), "--plain", "")
-	wantValues(t, got, false, "list", "help", "red", "blue")
+	wantValues(t, got, false, "completion", "list", "help", "red", "blue")
 
 	got, _, _ = completeWords(t, newApp(), "--loud", "")
 	wantValues(t, got, false, "red", "blue")

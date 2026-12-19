@@ -17,13 +17,7 @@ func (a *App) Check() []error {
 	c := &checker{globals: &a.newGlobals().binder, hasConfig: a.Config != nil}
 	c.flags(a.Name, c.globals.flags, nil)
 
-	if a.builtins().Help.Long != "" {
-		for _, node := range a.Commands {
-			if info := node.describe(); info.name == helpCommand {
-				c.addf(a.Name, "%q is a built-in command", helpCommand)
-			}
-		}
-	}
+	c.builtinCommands(a)
 
 	if a.Root != nil {
 		if info := a.Root.describe(); info.bind == nil {

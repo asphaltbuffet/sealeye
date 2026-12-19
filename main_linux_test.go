@@ -31,6 +31,11 @@ func onPty(t *testing.T, env, command string) (*exec.Cmd, *recorder, *os.File) {
 		t.Fatal(err)
 	}
 
+	return cmd, listen(user), user
+}
+
+// listen records what a terminal receives.
+func listen(user *os.File) *recorder {
 	out := new(recorder)
 
 	go func() {
@@ -46,7 +51,7 @@ func onPty(t *testing.T, env, command string) (*exec.Cmd, *recorder, *os.File) {
 		}
 	}()
 
-	return cmd, out, user
+	return out
 }
 
 func waitFor(t *testing.T, out *recorder, text string) {
