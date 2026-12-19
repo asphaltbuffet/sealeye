@@ -45,19 +45,24 @@ func TestManPage(t *testing.T) {
 	lintMan(t, got.stdout)
 }
 
+// lintMan checks the page with mandoc, in a subtest so that a skip leaves the rest of the test standing.
 func lintMan(t *testing.T, page string) {
 	t.Helper()
 
-	if runtime.GOOS == "windows" {
-		return // mandoc does not exist there
-	}
+	t.Run("mandoc", func(t *testing.T) {
+		t.Parallel()
 
-	mandoc := exec.CommandContext(t.Context(), needs(t, "mandoc"), "-T", "lint", "-W", "error")
-	mandoc.Stdin = strings.NewReader(page)
+		if runtime.GOOS == "windows" {
+			t.Skip("mandoc doesn't exist on Windows")
+		}
 
-	if out, err := mandoc.CombinedOutput(); err != nil {
-		t.Errorf("mandoc: %v\n%s", err, out)
-	}
+		mandoc := exec.CommandContext(t.Context(), needs(t, "mandoc"), "-T", "lint", "-W", "error")
+		mandoc.Stdin = strings.NewReader(page)
+
+		if out, err := mandoc.CombinedOutput(); err != nil {
+			t.Errorf("mandoc: %v\n%s", err, out)
+		}
+	})
 }
 
 func TestManEscapes(t *testing.T) {
