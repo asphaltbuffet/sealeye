@@ -138,7 +138,21 @@ Config: viperconfig.New("config-file", "c", func(v *viper.Viper, path string, ge
 }),
 ```
 
+`viperconfig.From(io)` gives a handler the `*viper.Viper` for settings that aren't flags. If your app
+has its own config type, `viperconfig.Wrap` and `Unwrap` carry that instead.
+
 Programs that don't import it don't link Viper.
+
+## Rules for values
+
+`Min`, `Max`, `Range`, `OneOf`, `NotEmpty` and your own `Check(func(T) error)` go last when you declare a flag
+or argument. `Each(...)` applies rules to every value of a repeated flag, and
+`IfSet(...)` to an optional one held in a pointer:
+
+```go
+b.Flag(&in.Tags, "tag", "t", "labels", sealeye.Each(sealeye.NotEmpty()))
+b.Flag(&in.Timeout, "timeout", "", "time limit", sealeye.IfSet(sealeye.Min(time.Second)))
+```
 
 ## Exit codes
 
@@ -148,6 +162,7 @@ Programs that don't import it don't link Viper.
 | The command returns an error | the message | 1 |
 | Wrong flags or arguments, or `sealeye.Usagef(...)` | the problems and a usage line | 2 |
 | `sealeye.WithCode(n, err)` | the message | n |
+| `sealeye.KeepResult(err)` | the message; the result is printed too | 1, or the code in `err` |
 | `sealeye.Exit(n)` | nothing; the result is still printed | n |
 | Ctrl+C | nothing | 130 |
 

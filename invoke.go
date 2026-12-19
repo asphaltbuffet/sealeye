@@ -2,7 +2,6 @@ package sealeye
 
 import (
 	"context"
-	"errors"
 	"io"
 )
 
@@ -40,7 +39,7 @@ func (a *App) Invoke(ctx context.Context, inv Invocation) Outcome {
 
 	value, err := s.execute(ctx, streams)
 
-	if _, exit := errors.AsType[*exitError](err); err != nil && !exit {
+	if !hasResult(err) {
 		return Outcome{Code: s.report(ctx, streams, err), Err: err}
 	}
 

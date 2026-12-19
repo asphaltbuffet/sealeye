@@ -201,3 +201,54 @@ func TestSetupSeesTheRunsEnvironment(t *testing.T) {
 		t.Errorf("got %+v, %v", got, err)
 	}
 }
+
+// ownConfig stands for an app's existing config type.
+type ownConfig struct {
+	path   string
+	values *viper.Viper
+}
+
+func TestWrapKeepsTheAppsOwnType(t *testing.T) {
+	t.Parallel()
+
+	var seen ownConfig
+
+	app := newApp(func(io *sealeye.IO) error {
+		c, err := viperconfig.Unwrap[ownConfig](io)
+		seen = c
+
+		return err
+	})
+	app.Config = viperconfig.Wrap("config-file", "c",
+		func(path string, _ func(string) (string, bool)) (ownConfig, *viper.Viper, error) {
+			if path == "broken" {
+				return ownConfig{}, nil, errors.New("no good")
+			}
+
+			v := viper.New()
+			v.SetDefault("language", "zig")
+
+			return ownConfig{path: path, values: v}, v, nil
+		})
+
+	in, err := sealeyetest.Parse[input](t, app, "-c x.toml")
+	if err != nil || in.Language != "zig" {
+		t.Errorf("got %+v, %v", in, err)
+	}
+
+	if got := sealeyetest.Run(t, app, "-c x.toml"); got.Code != 0 || seen.path != "x.toml" || seen.values == nil {
+		t.Errorf("got %+v, %+v", got, seen)
+	}
+
+	if got := sealeyetest.Run(t, app, "-c broken"); got.Code != 1 || got.Stderr != "demo: loading config: no good\n" {
+		t.Errorf("got %+v", got)
+	}
+
+	if _, err = viperconfig.Unwrap[ownConfig](sealeye.NewIO(sealeye.Invocation{Source: wrongSource{}})); err == nil {
+		t.Error("want an error for a source of another type")
+	}
+}
+
+type wrongSource struct{}
+
+func (wrongSource) Lookup(string) (sealeye.Value, bool) { return sealeye.Value{}, false }

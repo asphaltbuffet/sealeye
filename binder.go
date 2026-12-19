@@ -128,23 +128,7 @@ func Arg[T any](p *T, name string, rules ...Rule[T]) ArgSpec {
 // Args describes an argument that takes one or more values. It must come last.
 // The rules check each value.
 func Args[T any](p *[]T, name string, rules ...Rule[T]) ArgSpec {
-	each := Check(func(values []T) error {
-		for i, v := range values {
-			for _, rule := range rules {
-				if err := rule.check(v); err != nil {
-					return &valueError{text: formatValue(reflect.ValueOf(values).Index(i)), err: err}
-				}
-			}
-		}
-
-		return nil
-	})
-
-	for _, rule := range rules {
-		each.choices = append(each.choices, rule.choices...)
-	}
-
-	return ArgSpec{field: newField(p, []Rule[[]T]{each}), name: name, list: true}
+	return ArgSpec{field: newField(p, []Rule[[]T]{Each(rules...)}), name: name, list: true}
 }
 
 // Optional lets the argument be left out.
@@ -163,20 +147,9 @@ func (a ArgSpec) Help(text string) ArgSpec {
 
 func newField[T any](p *T, rules []Rule[T]) field {
 	f := field{
-		target: reflect.ValueOf(p).Elem(),
-		check: func() error {
-			for _, rule := range rules {
-				if err := rule.check(*p); err != nil {
-					return err
-				}
-			}
-
-			return nil
-		},
-	}
-
-	for _, rule := range rules {
-		f.choices = append(f.choices, rule.choices...)
+		target:  reflect.ValueOf(p).Elem(),
+		check:   func() error { return checkAll(rules, *p) },
+		choices: allChoices(rules),
 	}
 
 	if !f.target.IsZero() {

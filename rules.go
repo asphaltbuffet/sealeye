@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"errors"
 	"fmt"
+	"reflect"
 	"slices"
 	"strings"
 )
@@ -83,4 +84,54 @@ func NotEmpty() Rule[string] {
 // Check makes a rule from a function.
 func Check[T any](fn func(T) error) Rule[T] {
 	return Rule[T]{check: fn}
+}
+
+// Each applies rules to every value of a list, for a flag that can be repeated.
+// [Args] does this by itself.
+func Each[T any](rules ...Rule[T]) Rule[[]T] {
+	each := Check(func(values []T) error {
+		for i, v := range values {
+			if err := checkAll(rules, v); err != nil {
+				return &valueError{text: formatValue(reflect.ValueOf(values).Index(i)), err: err}
+			}
+		}
+
+		return nil
+	})
+	each.choices = allChoices(rules)
+
+	return each
+}
+
+// IfSet applies rules to the value of a pointer, unless the pointer is nil.
+func IfSet[T any](rules ...Rule[T]) Rule[*T] {
+	set := Check(func(v *T) error {
+		if v == nil {
+			return nil
+		}
+
+		return checkAll(rules, *v)
+	})
+	set.choices = allChoices(rules)
+
+	return set
+}
+
+func checkAll[T any](rules []Rule[T], v T) error {
+	for _, rule := range rules {
+		if err := rule.check(v); err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
+func allChoices[T any](rules []Rule[T]) []string {
+	var choices []string
+	for _, rule := range rules {
+		choices = append(choices, rule.choices...)
+	}
+
+	return choices
 }

@@ -1,6 +1,7 @@
 package sealeye
 
 import (
+	"errors"
 	"fmt"
 	"strings"
 )
@@ -47,3 +48,28 @@ func (e *exitError) Error() string { return fmt.Sprintf("exit code %d", e.code) 
 // still printed, and no message is. Use it when the result itself says what
 // went wrong, such as a list of failed tests.
 func Exit(code int) error { return &exitError{code: code} }
+
+// keepError is a failure whose result is still worth printing.
+type keepError struct{ err error }
+
+func (e *keepError) Error() string { return e.err.Error() }
+func (e *keepError) Unwrap() error { return e.err }
+
+// KeepResult returns an error that is reported as usual, but with the result
+// printed too. Use it when part of the work succeeded. It returns nil if err is
+// nil.
+func KeepResult(err error) error {
+	if err == nil {
+		return nil
+	}
+
+	return &keepError{err: err}
+}
+
+// hasResult reports whether the result that came with err should be printed.
+func hasResult(err error) bool {
+	_, exit := errors.AsType[*exitError](err)
+	_, keep := errors.AsType[*keepError](err)
+
+	return err == nil || exit || keep
+}
