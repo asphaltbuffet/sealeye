@@ -33,7 +33,10 @@ type App struct {
 	// Around, if set, wraps every command's Run. Call next to run the command.
 	Around func(ctx context.Context, io *IO, next func(context.Context) error) error
 
-	// Help, if set, replaces the layout of help pages.
+	// UI draws progress and colours text on a terminal. Nil means plain text.
+	UI UI
+
+	// Help, if set, replaces the layout of help pages. Its output isn't coloured.
 	Help func(w io.Writer, data HelpData) error
 }
 

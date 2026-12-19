@@ -38,9 +38,11 @@ type HelpEntry struct {
 	Env      []string
 }
 
-// WriteHelp writes the default help page.
-func WriteHelp(w io.Writer, d HelpData) error {
-	p := &helpPage{}
+// WriteHelp writes the default help page, without colour.
+func WriteHelp(w io.Writer, d HelpData) error { return writePage(w, d, unstyled) }
+
+func writePage(w io.Writer, d HelpData, style func(Role, string) string) error {
+	p := &helpPage{style: style}
 
 	p.text(cmp.Or(d.Long, d.Short))
 
@@ -56,19 +58,19 @@ func WriteHelp(w io.Writer, d HelpData) error {
 	}
 
 	p.section("Examples", d.Examples)
-	p.section("Available Commands", rows(d.Commands, HelpEntry.plainName, 0))
+	p.section("Available Commands", p.rows(d.Commands, HelpEntry.plainName, 0))
 
 	if slices.ContainsFunc(d.Args, func(e HelpEntry) bool { return e.Help != "" }) {
-		p.section("Arguments", rows(d.Args, HelpEntry.plainName, 0))
+		p.section("Arguments", p.rows(d.Args, HelpEntry.plainName, 0))
 	}
 
 	width := 0
 	for _, e := range slices.Concat(d.Flags, d.GlobalFlags) {
-		width = max(width, len(e.flagName()))
+		width = max(width, e.flagName().width())
 	}
 
-	p.section("Flags", rows(d.Flags, HelpEntry.flagName, width))
-	p.section("Global Flags", rows(d.GlobalFlags, HelpEntry.flagName, width))
+	p.section("Flags", p.rows(d.Flags, HelpEntry.flagName, width))
+	p.section("Global Flags", p.rows(d.GlobalFlags, HelpEntry.flagName, width))
 
 	_, err := w.Write(p.out.Bytes())
 
@@ -76,7 +78,10 @@ func WriteHelp(w io.Writer, d HelpData) error {
 }
 
 // helpPage joins blocks of text with a blank line between them.
-type helpPage struct{ out bytes.Buffer }
+type helpPage struct {
+	out   bytes.Buffer
+	style func(Role, string) string
+}
 
 func (p *helpPage) text(text string) {
 	text = strings.TrimSpace(text)
@@ -93,40 +98,50 @@ func (p *helpPage) text(text string) {
 
 func (p *helpPage) section(title string, lines []string) {
 	if len(lines) > 0 {
-		p.text(title + ":\n  " + strings.Join(lines, "\n  "))
+		p.text(p.style(RoleHeading, title+":") + "\n  " + strings.Join(lines, "\n  "))
 	}
 }
 
-// rows lines up names and their help text in two columns.
-func rows(entries []HelpEntry, name func(HelpEntry) string, width int) []string {
+// entryName is an entry's name in three parts. Only the middle one is styled.
+type entryName struct{ indent, name, value string }
+
+func (n entryName) width() int { return len(n.indent + n.name + n.value) }
+
+// rows lines up names and their help text in two columns. Widths are measured
+// before styling, which adds characters that don't show.
+func (p *helpPage) rows(entries []HelpEntry, name func(HelpEntry) entryName, width int) []string {
 	for _, e := range entries {
-		width = max(width, len(name(e)))
+		width = max(width, name(e).width())
 	}
 
 	lines := make([]string, len(entries))
+
 	for i, e := range entries {
-		lines[i] = strings.TrimRight(fmt.Sprintf("%-*s   %s", width, name(e), e.details()), " ")
+		n := name(e)
+		padding := strings.Repeat(" ", width-n.width())
+		line := n.indent + p.style(RoleName, n.name) + n.value + padding + "   " + p.details(e)
+		lines[i] = strings.TrimRight(line, " ")
 	}
 
 	return lines
 }
 
-func (e HelpEntry) plainName() string { return e.Name }
+func (e HelpEntry) plainName() entryName { return entryName{name: e.Name} }
 
-func (e HelpEntry) flagName() string {
-	name := "    --" + e.Name
+func (e HelpEntry) flagName() entryName {
+	n := entryName{indent: "    ", name: "--" + e.Name}
 	if e.Short != "" {
-		name = "-" + e.Short + ", --" + e.Name
+		n = entryName{name: "-" + e.Short + ", --" + e.Name}
 	}
 
 	if e.Type != "" {
-		name += " " + e.Type
+		n.value = " " + e.Type
 	}
 
-	return name
+	return n
 }
 
-func (e HelpEntry) details() string {
+func (p *helpPage) details(e HelpEntry) string {
 	var parts []string
 
 	if e.Help != "" {
@@ -134,7 +149,7 @@ func (e HelpEntry) details() string {
 	}
 
 	if len(e.Choices) > 0 {
-		parts = append(parts, "("+strings.Join(e.Choices, ", ")+")")
+		parts = append(parts, p.style(RoleMuted, "("+strings.Join(e.Choices, ", ")+")"))
 	}
 
 	if e.Required {
@@ -142,11 +157,11 @@ func (e HelpEntry) details() string {
 	}
 
 	if e.Default != "" {
-		parts = append(parts, "(default "+e.Default+")")
+		parts = append(parts, p.style(RoleMuted, "(default "+e.Default+")"))
 	}
 
 	if len(e.Env) > 0 {
-		parts = append(parts, "[$"+strings.Join(e.Env, ", $")+"]")
+		parts = append(parts, p.style(RoleMuted, "[$"+strings.Join(e.Env, ", $")+"]"))
 	}
 
 	return strings.Join(parts, " ")
@@ -162,7 +177,7 @@ func (s *session) wantsHelp() bool {
 func (s *session) writeHelp(w io.Writer) error {
 	write := s.app.Help
 	if write == nil {
-		write = WriteHelp
+		write = func(w io.Writer, d HelpData) error { return writePage(w, d, s.styler(s.inv.StdoutTTY)) }
 	}
 
 	if err := write(w, s.helpData()); err != nil {

@@ -20,6 +20,10 @@ type Invocation struct {
 	// Whether each stream is a terminal.
 	StdinTTY, StdoutTTY, StderrTTY bool
 
+	// Size returns the terminal's columns and lines. Without it there is no
+	// colour and no live progress display.
+	Size func() (width, height int)
+
 	// Source, if set, supplies settings instead of the app's config file,
 	// unless the command line chooses a file.
 	Source Source

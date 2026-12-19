@@ -131,6 +131,8 @@ func (s *session) report(ctx context.Context, streams *IO, err error) int {
 		body.Problems = usage.Problems
 	}
 
+	style := s.styler(s.inv.StderrTTY)
+
 	switch {
 	case s.json():
 		enc := json.NewEncoder(streams.Err)
@@ -138,7 +140,7 @@ func (s *session) report(ctx context.Context, streams *IO, err error) int {
 		_ = enc.Encode(errorJSON{Error: body}) // there is nowhere left to report this
 	case isUsage:
 		for _, problem := range usage.Problems {
-			fmt.Fprintf(streams.Err, "%s: %s\n", s.path, problem)
+			fmt.Fprintf(streams.Err, "%s %s\n", style(RoleError, s.path+":"), problem)
 		}
 
 		fmt.Fprintf(streams.Err, "Usage: %s\n", s.usage())
@@ -147,7 +149,7 @@ func (s *session) report(ctx context.Context, streams *IO, err error) int {
 			fmt.Fprintf(streams.Err, "Run '%s %s' for more.\n", s.path, f.label())
 		}
 	default:
-		fmt.Fprintf(streams.Err, "%s: %s\n", s.app.Name, body.Message)
+		fmt.Fprintf(streams.Err, "%s %s\n", style(RoleError, s.app.Name+":"), body.Message)
 	}
 
 	return body.Code
