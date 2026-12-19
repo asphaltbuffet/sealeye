@@ -14,12 +14,26 @@ type SuggestFunc func(ctx context.Context, io *IO) ([]string, error)
 
 // completion is what a shell may offer for an unfinished word.
 type completion struct {
-	files      bool   // offer file names; there are no candidates
+	files      bool   // offer file names instead of the candidates
 	prefix     string // "--site=" if the word also names the flag, which every value then repeats
 	candidates []candidate
 }
 
 type candidate struct{ value, help string }
+
+// preferFitting settles whether to offer the candidates or file names, if both are
+// possible: file names, unless a candidate starts with the word.
+func (c *completion) preferFitting(word string) {
+	if !c.files {
+		return
+	}
+
+	if slices.ContainsFunc(c.candidates, func(c candidate) bool { return strings.HasPrefix(c.value, word) }) {
+		c.files = false
+	} else {
+		c.candidates = nil
+	}
+}
 
 // complete works out what could take the place of the last word, which is
 // unfinished and may be empty. The words replace the run's arguments.
@@ -38,7 +52,10 @@ func (s *session) complete(ctx context.Context, streams *IO, words []string) (co
 	case s.call == nil && len(p.problems) > 0, s.call != nil && s.wantHelp:
 		return completion{}, nil
 	case p.ended:
-		return s.argValues(ctx, streams)
+		found, err := s.argValues(ctx, streams)
+		found.preferFitting(word)
+
+		return found, err
 	case strings.HasPrefix(word, "--") && strings.Contains(word, "="):
 		f := p.lookup(word)
 		if f == nil {
@@ -54,10 +71,13 @@ func (s *session) complete(ctx context.Context, streams *IO, words []string) (co
 
 	found, err := s.argValues(ctx, streams)
 
-	if s.canNameCommand() {
+	// A command can stand here too. An app that has none keeps the place for its
+	// argument.
+	if s.canNameCommand() && len(s.app.Commands) > 0 {
 		found.candidates = append(s.commandNames(s.app.nodes()), found.candidates...)
-		found.files = found.files && len(found.candidates) == 0
 	}
+
+	found.preferFitting(word)
 
 	if word == "" && !s.takesMore() {
 		found.candidates = append(found.candidates, s.flagNames()...)
@@ -165,8 +185,6 @@ func (s *session) argValues(ctx context.Context, streams *IO) (completion, error
 		all.files = all.files || found.files
 		all.candidates = append(all.candidates, found.candidates...)
 	}
-
-	all.files = all.files && len(all.candidates) == 0
 
 	return all, nil
 }

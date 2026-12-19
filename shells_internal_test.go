@@ -7,51 +7,53 @@ import (
 	"testing"
 )
 
-const bashBreaks = " \t\n\"'><=;|&(:"
-
 func TestSplitBash(t *testing.T) {
 	t.Parallel()
 
 	for _, tt := range []struct {
-		line  string
-		words []string
-		head  string
-		quote rune
+		line     string
+		words    []string
+		quote    rune
+		redirect bool
 	}{
-		{`demo add a`, []string{"demo", "add", "a"}, "", 0},
-		{`demo add `, []string{"demo", "add", ""}, "", 0},
-		{`demo --site=nor`, []string{"demo", "--site=nor"}, "--site=", 0},
-		{`demo --site=`, []string{"demo", "--site="}, "--site=", 0},
-		{`demo --site=x a`, []string{"demo", "--site=x", "a"}, "", 0},
-		{`demo a:b`, []string{"demo", "a:b"}, "a:", 0},
-		{`demo kelp\ po`, []string{"demo", "kelp po"}, "", 0},
-		{`demo "a:b c`, []string{"demo", "a:b c"}, "", '"'},
-		{`demo --site="a:b`, []string{"demo", "--site=a:b"}, "--site=", '"'},
-		{`demo '$(x`, []string{"demo", "$(x"}, "", '\''},
-		{`demo 'a\`, []string{"demo", `a\`}, "", '\''},
-		{`demo "a\b\"c" `, []string{"demo", `a\b"c`, ""}, "", 0},
-		{`demo '' x`, []string{"demo", "", "x"}, "", 0},
-		{``, []string{""}, "", 0},
+		{`demo add a`, []string{"demo", "add", "a"}, 0, false},
+		{`demo add `, []string{"demo", "add", ""}, 0, false},
+		{`demo --site=x a`, []string{"demo", "--site=x", "a"}, 0, false},
+		{`demo kelp\ po`, []string{"demo", "kelp po"}, 0, false},
+		{`demo "a:b c`, []string{"demo", "a:b c"}, '"', false},
+		{`demo north"-p`, []string{"demo", "north-p"}, '"', false},
+		{`demo '$(x`, []string{"demo", "$(x"}, '\'', false},
+		{`demo 'a\`, []string{"demo", `a\`}, '\'', false},
+		{`demo 'it'\''s`, []string{"demo", "it's"}, '\'', false},
+		{`demo "a\b\"c" `, []string{"demo", `a\b"c`, ""}, 0, false},
+		{`demo '' x`, []string{"demo", "", "x"}, 0, false},
+		{``, []string{""}, 0, false},
+		{`demo x > f`, []string{"demo", "x"}, 0, true},
+		{`demo x >`, []string{"demo", "x"}, 0, true},
+		{`demo x 2>>`, []string{"demo", "x"}, 0, true},
+		{`demo x<f`, []string{"demo", "x"}, 0, true},
+		{`demo > f y`, []string{"demo", "y"}, 0, false},
+		{`demo 2>&1 y`, []string{"demo", "y"}, 0, false},
+		{`demo x2>"a b" `, []string{"demo", "x2", ""}, 0, false},
+		{`demo \> '>' `, []string{"demo", ">", ">", ""}, 0, false},
 	} {
 		t.Run(tt.line, func(t *testing.T) {
 			t.Parallel()
 
-			words, head, quote := splitBash(tt.line, bashBreaks)
-			if !slices.Equal(words, tt.words) || head != tt.head || quote != tt.quote {
-				t.Errorf("got %q, %q, %q", words, head, quote)
+			words, quote, redirect := splitBash(tt.line)
+			if !slices.Equal(words, tt.words) || quote != tt.quote || redirect != tt.redirect {
+				t.Errorf("got %q, %q, %v", words, quote, redirect)
 			}
 		})
 	}
 }
 
 func FuzzSplitBash(f *testing.F) {
-	f.Add(`demo --site="a\:b' c`, bashBreaks)
+	f.Add(`demo --site="a\:b' 2>&1 c`, `a\:b`)
 
-	f.Fuzz(func(t *testing.T, line, breaks string) {
-		words, head, _ := splitBash(line, breaks)
-		if !strings.HasPrefix(words[len(words)-1], head) {
-			t.Errorf("%q doesn't start with %q", words[len(words)-1], head)
-		}
+	f.Fuzz(func(t *testing.T, line, typed string) {
+		app := siteApp()
+		app.Invoke(t.Context(), Invocation{Args: []string{"__complete", "bash", line, typed}})
 	})
 }
 
@@ -87,17 +89,22 @@ func TestProtocol(t *testing.T) {
 		args []string
 		want string
 	}{
-		{[]string{"bash", `demo do --site=nor`, bashBreaks}, ":words\nnorth-pier\n"},
-		{[]string{"bash", `demo do --site=nor`, " "}, ":words\n--site=north-pier\n"},
-		{[]string{"bash", `demo do --site kel`, bashBreaks}, ":words\nkelp\\ point\n"},
-		{[]string{"bash", `demo do --site "kel`, bashBreaks}, ":words\nkelp point\n"},
-		{[]string{"bash", `demo do --site a:`, bashBreaks}, ":words\nb\n"},
-		{[]string{"bash", `demo do --site \$`, bashBreaks}, ":words\n\\$\\(touch\\ pwned\\)\n"},
-		{[]string{"bash", `demo do --site "\$`, bashBreaks}, ":words\n\\$(touch pwned)\n"},
-		{[]string{"bash", `demo do --site it`, bashBreaks}, ":words\nit\\'s\\ \\\"5\n"},
-		{[]string{"bash", `demo do --site 'n`, bashBreaks}, ":words\nnorth-pier\n"},
-		{[]string{"bash", `demo do --file x`, bashBreaks}, ":files\n"},
-		{[]string{"bash", `demo`, bashBreaks}, ":words\n"},
+		{[]string{"bash", `demo do --site=nor`, "nor"}, ":words\nnorth-pier\n"},
+		{[]string{"bash", `demo do --site=nor`, "--site=nor"}, ":words\n--site=north-pier\n"},
+		{[]string{"bash", `demo do --site kel`, "kel"}, ":words\nkelp\\ point\n"},
+		{[]string{"bash", `demo do --site "kel`, "kel"}, ":words\nkelp point\n"},
+		{[]string{"bash", `demo do --site a:`, ""}, ":words\nb\n"},
+		{[]string{"bash", `demo do --site \$`, `\$`}, ":words\n\\$\\(touch\\ pwned\\)\n"},
+		{[]string{"bash", `demo do --site "\$`, `\$`}, ":words\n\\$(touch pwned)\n"},
+		{[]string{"bash", `demo do --site it`, "it"}, ":words\nit\\'s\\ \\\"5\n"},
+		{[]string{"bash", `demo do --site 'n`, "n"}, ":words\nnorth-pier\n"},
+		{[]string{"bash", `demo do --site 'it`, "it"}, ":words\nit'\\''s \"5\n"},
+		{[]string{"bash", `demo do --site "no"rt`, `"no"rt`}, ":words\nnorth-pier\n"},
+		{[]string{"bash", `demo do --site no"rt`, "rt"}, ":words\nrth-pier\n"},
+		{[]string{"bash", `demo do > x`, "x"}, ":files\n"},
+		{[]string{"bash", `demo do > x --site nor`, "nor"}, ":words\nnorth-pier\n"},
+		{[]string{"bash", `demo do --file x`, "x"}, ":files\n"},
+		{[]string{"bash", `demo`, "demo"}, ":words\n"},
 		{[]string{"zsh", "do", "-"}, ":words\n--file\n--site:where: the place\n" + flags},
 		{[]string{"zsh", "do", "--site", "a"}, ":words\nnorth-pier\nkelp point\na\\:b\n$(touch pwned)\nit's \"5\n"},
 		{[]string{"zsh", "do", "--file", ""}, ":files\n"},

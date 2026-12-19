@@ -16,7 +16,7 @@ const (
 
 // answerShell writes what the shell may offer for a command line. The scripts in
 // the folder scripts ask for it. args is the shell's name and then, for bash, the
-// line up to the cursor and $COMP_WORDBREAKS; for the others, the words after the
+// line up to the cursor and the part of it that the answer replaces; for the others, the words after the
 // program's name. The last word is unfinished.
 //
 // The first line of the answer is ":files" to offer file names, or ":words" to
@@ -27,6 +27,8 @@ func (s *session) answerShell(ctx context.Context, streams *IO, args []string) e
 		return err
 	}
 
+	var found completion
+
 	line := func(c candidate) (string, bool) { return c.value + "\t" + c.help, true }
 
 	switch shell {
@@ -34,16 +36,20 @@ func (s *session) answerShell(ctx context.Context, streams *IO, args []string) e
 		line = zshLine
 	case shellBash:
 		var (
-			head  string
-			quote rune
+			quote    rune
+			redirect bool
 		)
 
-		words, head, quote = splitBash(args[1], args[2])
-		words = words[1:] // without the program
-		line = bashLine(words, head, quote)
+		words, quote, redirect = splitBash(args[1])
+		words = words[min(1, len(words)):] // without the program
+		line = bashLine(words, args[2], quote)
+
+		if redirect {
+			words = nil
+			found.files = true
+		}
 	}
 
-	var found completion
 	if len(words) > 0 {
 		found, err = s.complete(ctx, streams, words)
 	}
@@ -98,12 +104,19 @@ func zshLine(c candidate) (string, bool) {
 }
 
 // bashLine returns a function that writes a candidate the way readline needs it:
-// only the part that replaces text, quoted like the rest of the word. Bash doesn't
+// only the part that replaces typed, quoted like the rest of the word. Bash doesn't
 // leave out the values that don't fit.
-func bashLine(words []string, head string, quote rune) func(candidate) (string, bool) {
+func bashLine(words []string, typed string, quote rune) func(candidate) (string, bool) {
 	return func(c candidate) (string, bool) {
-		if !strings.HasPrefix(c.value, words[len(words)-1]) {
+		word := words[len(words)-1]
+		if !strings.HasPrefix(c.value, word) {
 			return "", false
+		}
+
+		// Readline keeps what comes before typed, such as "--site=".
+		head, ok := strings.CutSuffix(word, unquoteBash(typed, quote))
+		if !ok {
+			head = ""
 		}
 
 		return quoteBash(c.value[len(head):], quote), true
@@ -124,7 +137,7 @@ func quoteBash(text string, quote rune) string {
 	case '"':
 		special = bashSpecialQuoted
 	case '\'':
-		return text
+		return strings.ReplaceAll(text, "'", `'\''`)
 	}
 
 	var quoted strings.Builder
@@ -140,54 +153,110 @@ func quoteBash(text string, quote rune) string {
 	return quoted.String()
 }
 
-// splitBash splits a line into words as bash does, without expanding anything.
-// The last word may be unfinished or empty. Readline replaces only the end of that
-// word: the second result, the head, is the part before it, up to the last character in breaks that isn't
-// quoted. The third is the quote that is still open, or 0.
-func splitBash(line, breaks string) ([]string, string, rune) {
-	var (
-		words           []string
-		word            strings.Builder
-		head            string
-		quote           rune
-		inside, escaped bool // in a word; after a backslash
-	)
+// quoteOpens is what scanBash reports when a quote opens, which begins a word even
+// if nothing follows.
+const quoteOpens = -1
 
-	for _, r := range line {
+// scanBash reads text as bash does, without expanding anything. It calls char for
+// each character that is left without the quotes. plain is false for one that has no
+// special meaning, because it was quoted. quote is the quote that text starts in, and
+// the result the one that is still open at its end, or 0.
+func scanBash(text string, quote rune, char func(r rune, plain bool)) rune {
+	escaped := false
+
+	for _, r := range text {
 		switch {
 		case escaped:
 			if quote == '"' && !strings.ContainsRune(bashSpecialQuoted, r) {
-				word.WriteByte('\\') // an ordinary character there
+				char('\\', false) // an ordinary character there
 			}
 
-			word.WriteRune(r)
+			char(r, false)
 
 			escaped = false
 		case r == '\\' && quote != '\'':
-			escaped, inside = true, true
+			escaped = true
+
+			char(quoteOpens, false)
 		case quote != 0 && r == quote:
 			quote = 0
 		case quote != 0:
-			word.WriteRune(r)
+			char(r, false)
 		case r == '\'' || r == '"':
-			quote, inside = r, true
-		case strings.ContainsRune(" \t\n", r):
-			if inside {
-				words = append(words, word.String())
-				word.Reset()
+			quote = r
 
-				head, inside = "", false
-			}
+			char(quoteOpens, false)
 		default:
-			word.WriteRune(r)
-
-			inside = true
-
-			if strings.ContainsRune(breaks, r) {
-				head = word.String()
-			}
+			char(r, true)
 		}
 	}
 
-	return append(words, word.String()), head, quote
+	return quote
+}
+
+func unquoteBash(text string, quote rune) string {
+	var plain strings.Builder
+
+	scanBash(text, quote, func(r rune, _ bool) {
+		if r != quoteOpens {
+			plain.WriteRune(r)
+		}
+	})
+
+	return plain.String()
+}
+
+// splitBash splits a line into words and leaves out redirections. The last word may
+// be unfinished or empty. The second result is the quote that is still open, or 0.
+// The third reports whether the line ends in the file of a redirection.
+func splitBash(line string) ([]string, rune, bool) {
+	var (
+		words    []string
+		word     strings.Builder
+		inside   bool // a word has begun
+		target   bool // the word is the file of a redirection
+		operator bool // the last character was part of one, such as ">"
+	)
+
+	end := func() {
+		if inside && !target {
+			words = append(words, word.String())
+		}
+
+		target = target && !inside
+		inside = false
+
+		word.Reset()
+	}
+
+	quote := scanBash(line, 0, func(r rune, plain bool) {
+		switch {
+		case r == quoteOpens:
+			inside, operator = true, false
+		case plain && operator && strings.ContainsRune("<>&|", r):
+		case plain && strings.ContainsRune("<>", r):
+			// What stands right before it, as in "2>", belongs to it.
+			if before := word.String(); before == "&" || strings.Trim(before, digits) == "" {
+				inside = false
+			}
+
+			end()
+
+			target, operator = true, true
+		case plain && strings.ContainsRune(" \t\n", r):
+			end()
+
+			operator = false
+		default:
+			word.WriteRune(r)
+
+			inside, operator = true, false
+		}
+	})
+
+	if target {
+		return words, quote, true
+	}
+
+	return append(words, word.String()), quote, false
 }

@@ -273,3 +273,28 @@ func TestSuggest(t *testing.T) {
 		})
 	}
 }
+
+func TestCompleteRootFiles(t *testing.T) {
+	t.Parallel()
+
+	newApp := func(commands ...Node) *App {
+		return &App{Name: "demo", Commands: commands, Root: &Command[rootInput, string]{
+			Input: func(b *Binder, in *rootInput) { b.Form(Arg(&in.Colour, "file").Files()) },
+			Run:   func(context.Context, *IO, rootInput) (string, error) { return "", nil },
+		}}
+	}
+
+	for _, word := range []string{"", "f", "h"} {
+		got, _, _ := completeWords(t, newApp(), word)
+		wantValues(t, got, true)
+	}
+
+	got, _, _ := completeWords(t, newApp(emptyCommand("list")), "f")
+	wantValues(t, got, true)
+
+	got, _, _ = completeWords(t, newApp(emptyCommand("list")), "l")
+	wantValues(t, got, false, "completion", "list", "help")
+
+	got, _, _ = completeWords(t, newApp(emptyCommand("list")), "")
+	wantValues(t, got, false, "completion", "list", "help")
+}

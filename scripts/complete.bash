@@ -3,13 +3,15 @@ _FUNC() {
     type -P "$program" >/dev/null || program=NAME
 
     COMPREPLY=()
-    while IFS= read -r line; do
-        case $line in
-        :files) return ;;
-        :words) compopt +o default 2>/dev/null ;;
-        *) COMPREPLY+=("$line") ;;
-        esac
-    done < <("$program" __complete bash "${COMP_LINE:0:COMP_POINT}" "$COMP_WORDBREAKS" 2>/dev/null)
+    {
+        IFS= read -r line
+        [[ $line == :words ]] || return
+        compopt +o default 2>/dev/null
+
+        while IFS= read -r line; do
+            COMPREPLY+=("$line")
+        done
+    } < <("$program" __complete bash "${COMP_LINE:0:COMP_POINT}" "$2" 2>/dev/null)
 }
 
 complete -o default -F _FUNC NAME
