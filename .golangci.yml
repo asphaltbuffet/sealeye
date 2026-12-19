@@ -219,6 +219,10 @@ linters:
         - -ST1016
         - -QF1008
 
+    thelper:
+      tb:
+        name: false
+
     usetesting:
       os-temp-dir: true
 
@@ -239,3 +243,7 @@ linters:
           - gosec
           - noctx
           - unparam
+      # These tests pass fake test functions to a recorder; they aren't helpers.
+      - path: 'sealeyetest/.*_test\.go'
+        linters:
+          - thelper

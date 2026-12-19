@@ -20,6 +20,7 @@ type HelpData struct {
 	Deprecated string
 	Aliases    []string
 	Examples   []string // complete command lines, including the app's name
+	Hidden     bool     // the command is left out of lists
 
 	// Sorted by name, without hidden ones.
 	Commands, Args, Flags, GlobalFlags []HelpEntry
@@ -275,4 +276,31 @@ func typeName(t reflect.Type) string {
 	default:
 		return strings.TrimRight(t.Kind().String(), "0123456789")
 	}
+}
+
+// Pages returns the help page of the app and of every command and group in it,
+// hidden ones included. Use it to write documentation.
+func (a *App) Pages() []HelpData {
+	s := a.newSession(Invocation{})
+	if a.Root != nil {
+		s.enter(a.Name, a.Root.describe())
+	}
+
+	return append([]HelpData{s.helpData()}, a.pagesUnder(a.Name, a.Commands, false)...)
+}
+
+func (a *App) pagesUnder(path string, nodes []Node, hidden bool) []HelpData {
+	var pages []HelpData
+
+	for _, node := range nodes {
+		info := node.describe()
+		s := a.newSession(Invocation{})
+		s.enter(path+" "+info.name, info)
+
+		page := s.helpData()
+		page.Hidden = hidden || info.hidden
+		pages = append(append(pages, page), a.pagesUnder(page.Path, info.children, page.Hidden)...)
+	}
+
+	return pages
 }
