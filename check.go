@@ -38,7 +38,12 @@ func (a *App) Check() []error {
 	return c.errs
 }
 
-const helpCommand = "help"
+// Words that are commands although no Node has them. completeCommand is for the
+// scripts that the completion command prints.
+const (
+	helpCommand     = "help"
+	completeCommand = "__complete"
+)
 
 type checker struct {
 	globals   *Binder
