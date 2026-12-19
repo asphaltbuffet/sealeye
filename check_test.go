@@ -164,6 +164,16 @@ func TestCheckReportsProblems(t *testing.T) {
 			&sealeye.App{Name: "demo", Root: &sealeye.Group{}},
 			"demo: Root must be a command, not a group",
 		},
+		"flag with two kinds of suggestions": {
+			oneCommand(func(b *sealeye.Binder, in *values) { b.Flag(&in.A, "a", "", "").Suggest(noValues).Files() }),
+			"demo do: flag --a has both Suggest and Files",
+		},
+		"argument with two kinds of suggestions": {
+			oneCommand(
+				func(b *sealeye.Binder, in *values) { b.Form(sealeye.Arg(&in.A, "a").Files().Suggest(noValues)) },
+			),
+			"demo do: argument <a> has both Suggest and Files",
+		},
 		"clashing built-in flags": {
 			&sealeye.App{Name: "demo", Commands: []sealeye.Node{named("do")}, Builtins: &sealeye.Builtins{
 				JSON: sealeye.FlagName{Long: "json", Short: "j"}, Plain: sealeye.FlagName{Long: "json"},
@@ -250,3 +260,5 @@ func TestCheckNamesNestedCommands(t *testing.T) {
 		t.Errorf("got %v", errs)
 	}
 }
+
+func noValues(context.Context, *sealeye.IO) ([]string, error) { return nil, nil }

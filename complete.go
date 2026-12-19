@@ -1,0 +1,218 @@
+package sealeye
+
+import (
+	"context"
+	"fmt"
+	"io"
+	"slices"
+	"strings"
+)
+
+// SuggestFunc returns values that a shell may offer for a flag or argument. See
+// [FlagSpec.Suggest].
+type SuggestFunc func(ctx context.Context, io *IO) ([]string, error)
+
+// completion is what a shell may offer for an unfinished word.
+type completion struct {
+	files      bool   // offer file names; there are no candidates
+	prefix     string // "--site=" if the word also names the flag, which every value then repeats
+	candidates []candidate
+}
+
+type candidate struct{ value, help string }
+
+// complete works out what could take the place of the last word, which is
+// unfinished and may be empty. The words replace the run's arguments.
+func (s *session) complete(ctx context.Context, streams *IO, words []string) (completion, error) {
+	last := len(words) - 1
+	word := words[last]
+
+	s.inv.Args = words[:last]
+	s.parse()
+
+	p := s.parser
+
+	switch {
+	case p.pending != nil:
+		return s.flagValues(ctx, streams, p.pending, "")
+	case s.call == nil && len(p.problems) > 0, s.call != nil && s.wantHelp:
+		return completion{}, nil
+	case p.ended:
+		return s.argValues(ctx, streams)
+	case strings.HasPrefix(word, "--") && strings.Contains(word, "="):
+		f := p.lookup(word)
+		if f == nil {
+			return completion{}, nil
+		}
+
+		return s.flagValues(ctx, streams, f, f.label()+"=")
+	case word == "-" || p.isFlag(word):
+		return completion{candidates: s.flagNames()}, nil
+	case s.call == nil:
+		return completion{candidates: s.commandNames(s.info.children)}, nil
+	}
+
+	found, err := s.argValues(ctx, streams)
+
+	if s.canNameCommand() {
+		found.candidates = append(s.commandNames(s.app.Commands), found.candidates...)
+		found.files = found.files && len(found.candidates) == 0
+	}
+
+	if word == "" && !s.takesMore() {
+		found.candidates = append(found.candidates, s.flagNames()...)
+	}
+
+	return found, err
+}
+
+// canNameCommand reports whether the line has led to the root command only
+// because it names no other one yet.
+func (s *session) canNameCommand() bool {
+	return s.atTop() && len(s.parser.args) == 0 &&
+		!slices.ContainsFunc(s.call.binder.flags, func(f *FlagSpec) bool { return f.given })
+}
+
+func (s *session) commandNames(nodes []Node) []candidate {
+	var current []Node
+
+	for _, node := range nodes {
+		if node.describe().deprecated == "" {
+			current = append(current, node)
+		}
+	}
+
+	names := candidates("", commandEntries(current))
+
+	if s.atTop() && !s.wantHelp && s.app.builtins().Help.Long != "" {
+		names = append(names, candidate{value: helpCommand, help: "show help for a command"})
+	}
+
+	return names
+}
+
+// flagNames lists the flags that can still be used.
+func (s *session) flagNames() []candidate {
+	unused := func(flags []*FlagSpec) []*FlagSpec {
+		return slices.DeleteFunc(slices.Clone(flags), func(f *FlagSpec) bool {
+			return f.given && !f.count && !isList(f.target.Type())
+		})
+	}
+
+	var own []*FlagSpec
+	if s.call != nil {
+		own = s.call.binder.flags
+	}
+
+	return slices.Concat(
+		candidates("--", flagEntries(unused(own))),
+		candidates("--", flagEntries(unused(s.builtinFlags()))),
+	)
+}
+
+func candidates(prefix string, entries []HelpEntry) []candidate {
+	found := make([]candidate, len(entries))
+
+	for i, e := range entries {
+		help, _, _ := strings.Cut(e.Help, "\n")
+		found[i] = candidate{value: prefix + e.Name, help: strings.ReplaceAll(help, "\t", " ")}
+	}
+
+	return found
+}
+
+func (s *session) flagValues(ctx context.Context, streams *IO, f *FlagSpec, prefix string) (completion, error) {
+	s.fillSoFar()
+
+	return f.completion(ctx, streams, f.label(), prefix)
+}
+
+// takesMore reports whether some shape has an argument after the ones given.
+func (s *session) takesMore() bool {
+	return slices.ContainsFunc(s.call.binder.forms, func(f form) bool { return f.next(len(s.parser.args)) != nil })
+}
+
+// next returns the argument that follows n others, or nil.
+func (f form) next(n int) *ArgSpec {
+	if last := len(f) - 1; last >= 0 && f[last].list {
+		n = min(n, last)
+	}
+
+	if n >= len(f) {
+		return nil
+	}
+
+	return &f[n]
+}
+
+// argValues combines what each shape accepts as the next argument.
+func (s *session) argValues(ctx context.Context, streams *IO) (completion, error) {
+	s.fillSoFar()
+
+	var all completion
+
+	for _, f := range s.call.binder.forms {
+		arg := f.next(len(s.parser.args))
+		if arg == nil {
+			continue
+		}
+
+		found, err := arg.completion(ctx, streams, arg.label(), "")
+		if err != nil {
+			return completion{}, err
+		}
+
+		all.files = all.files || found.files
+		all.candidates = append(all.candidates, found.candidates...)
+	}
+
+	all.files = all.files && len(all.candidates) == 0
+
+	return all, nil
+}
+
+// fillSoFar fills the input from the finished words, for functions that suggest
+// values. Mistakes don't matter yet.
+func (s *session) fillSoFar() {
+	if s.call == nil {
+		return
+	}
+
+	s.fillFlags(s.call.binder)
+
+	for _, f := range s.call.binder.forms {
+		if _, most := f.limits(); most < 0 || len(s.parser.args) <= most {
+			fillForm(f, s.parser.args)
+		}
+	}
+}
+
+func (f field) completion(ctx context.Context, streams *IO, label, prefix string) (completion, error) {
+	values := f.choices
+
+	switch {
+	case f.files:
+		return completion{files: true, prefix: prefix}, nil
+	case f.suggest != nil:
+		// Only the shell's answer may reach stdout.
+		quiet := *streams
+		quiet.Out = io.Discard
+
+		var err error
+		if values, err = f.suggest(ctx, &quiet); err != nil {
+			return completion{}, fmt.Errorf("suggesting values for %s: %w", label, err)
+		}
+	case len(values) == 0 && f.isBool():
+		values = []string{"true", "false"}
+	}
+
+	found := completion{prefix: prefix}
+
+	for _, value := range values {
+		if !strings.ContainsAny(value, "\n\r\t") { // the shells' answers are lines with tabs
+			found.candidates = append(found.candidates, candidate{value: prefix + value})
+		}
+	}
+
+	return found, nil
+}

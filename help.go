@@ -325,22 +325,27 @@ func (s *session) helpData() HelpData {
 		d.Examples = append(d.Examples, s.app.Name+" "+example)
 	}
 
-	var builtin []*FlagSpec
+	d.GlobalFlags = flagEntries(s.builtinFlags())
+	for i := range d.GlobalFlags {
+		d.GlobalFlags[i].Env = nil // listing these on every page would be noise
+	}
+
+	return d
+}
+
+// builtinFlags returns the built-in flags that apply to the command.
+func (s *session) builtinFlags() []*FlagSpec {
+	var flags []*FlagSpec
 
 	for _, f := range s.globals.binder.flags {
 		if f == s.globals.jsonFlag && s.info.noResult || f == s.globals.configFlag && s.info.noConfig {
 			continue
 		}
 
-		builtin = append(builtin, f)
+		flags = append(flags, f)
 	}
 
-	d.GlobalFlags = flagEntries(builtin)
-	for i := range d.GlobalFlags {
-		d.GlobalFlags[i].Env = nil // listing these on every page would be noise
-	}
-
-	return d
+	return flags
 }
 
 func commandEntries(nodes []Node) []HelpEntry {

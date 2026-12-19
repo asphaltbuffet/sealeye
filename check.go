@@ -165,6 +165,10 @@ func (c *checker) field(path, kind, label string, f field) {
 		return
 	}
 
+	if f.files && f.suggest != nil {
+		c.addf(path, "%s has both Suggest and Files", kind)
+	}
+
 	if f.def != "" {
 		if err := f.check(); err != nil {
 			c.addf(path, "default for %s %w", label, err)
