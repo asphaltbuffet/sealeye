@@ -34,9 +34,10 @@ type FlagSpec struct {
 	hidden            bool
 	count             bool
 
-	given bool     // set on the command line
-	uses  int      // for a counted flag, times used without a value
-	texts []string // values from the command line
+	given  bool     // used on the command line
+	broken bool     // used without the value it needs
+	uses   int      // for a counted flag, times used without a value
+	texts  []string // values from the command line
 }
 
 // ArgSpec describes one argument.
