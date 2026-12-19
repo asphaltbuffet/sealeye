@@ -1,0 +1,28 @@
+# Tools come from flake.nix. mise only runs tasks.
+
+[tasks.test]
+description = "Run the tests with the race detector"
+run = "gotestsum -- -race ./..."
+
+[tasks.lint]
+description = "Run the linters"
+run = "golangci-lint run"
+
+[tasks.fmt]
+description = "Format Go and Nix files"
+run = ["golangci-lint fmt", "nix fmt flake.nix"]
+
+[tasks.dev]
+description = "Run the linters, then the tests"
+run = [{ task = "lint" }, { task = "test" }]
+
+[tasks.gifs]
+description = "Record the pictures in docs/images"
+run = [
+  "go build -o bin/harbor ./examples/harbor",
+  """
+pids=""
+for tape in docs/tapes/*.tape; do vhs --quiet "$tape" & pids="$pids $!"; done
+for pid in $pids; do wait "$pid" || exit 1; done
+""",
+]

@@ -1,0 +1,14 @@
+add an exercise
+
+Usage:
+  demo add <command> [flags]
+
+Available Commands:
+  aoc   add an Advent of Code puzzle
+
+Global Flags:
+  -h, --help      show help
+  -j, --json      print the result as JSON
+      --plain     turn off animation and colour
+  -q, --quiet     show less; repeat to show only errors
+      --version   show the version

@@ -1,0 +1,205 @@
+package sealeye
+
+import (
+	"fmt"
+	"strings"
+	"unicode/utf8"
+)
+
+// parser splits a command line into flags and arguments. It records what was
+// typed; converting and checking values happens later.
+type parser struct {
+	binders   []*Binder // the built-in flags, then the command's
+	args      []string
+	problems  []string
+	unknown   bool                    // an unknown flag was seen, so args may be wrong
+	misplaced func(label string) bool // reports whether a later command accepts the flag
+}
+
+// isFlag reports whether a token is a flag rather than an argument.
+func (p *parser) isFlag(token string) bool {
+	if len(token) < 2 || token[0] != '-' {
+		return false
+	}
+
+	// A negative number is an argument unless that digit is a flag.
+	if c := token[1]; c == '.' || c >= '0' && c <= '9' {
+		return p.short(token[1:2]) != nil
+	}
+
+	return true
+}
+
+func (p *parser) long(name string) *FlagSpec {
+	for _, b := range p.binders {
+		if f := b.find(name); f != nil && name != "" {
+			return f
+		}
+	}
+
+	return nil
+}
+
+func (p *parser) short(letter string) *FlagSpec {
+	for _, b := range p.binders {
+		for _, f := range b.flags {
+			if f.short != "" && f.short == letter {
+				return f
+			}
+		}
+	}
+
+	return nil
+}
+
+// lookup finds the flag that a token starts with.
+func (p *parser) lookup(token string) *FlagSpec {
+	if text, ok := strings.CutPrefix(token, "--"); ok {
+		name, _, _ := strings.Cut(text, "=")
+
+		return p.long(name)
+	}
+
+	_, size := utf8.DecodeRuneInString(token[1:])
+
+	return p.short(token[1 : 1+size])
+}
+
+// parse reads everything after the command's name.
+func (p *parser) parse(tokens []string) {
+	for i := 0; i < len(tokens); {
+		switch token := tokens[i]; {
+		case token == "--":
+			p.args = append(p.args, tokens[i+1:]...)
+
+			return
+		case p.isFlag(token):
+			i = p.flag(tokens, i)
+		default:
+			p.args = append(p.args, token)
+			i++
+		}
+	}
+}
+
+// flag reads the flag at tokens[i] and returns the index after it.
+func (p *parser) flag(tokens []string, i int) int {
+	token := tokens[i]
+	i++
+
+	if text, ok := strings.CutPrefix(token, "--"); ok {
+		name, value, hasValue := strings.Cut(text, "=")
+
+		f := p.long(name)
+		if f == nil {
+			p.unknownFlag("--" + name)
+
+			return i
+		}
+
+		return p.use(f, value, hasValue, tokens, i)
+	}
+
+	for letters := token[1:]; letters != ""; {
+		_, size := utf8.DecodeRuneInString(letters)
+		letter := letters[:size]
+		letters = letters[size:]
+
+		f := p.short(letter)
+		if f == nil {
+			p.unknownFlag("-" + letter)
+
+			return i
+		}
+
+		value, hasEquals := strings.CutPrefix(letters, "=")
+		if hasEquals || !f.isBool() && !f.count {
+			return p.use(f, value, letters != "", tokens, i)
+		}
+
+		i = p.use(f, "", false, tokens, i)
+	}
+
+	return i
+}
+
+// use records one use of f. If f still needs a value it takes tokens[i].
+func (p *parser) use(f *FlagSpec, value string, hasValue bool, tokens []string, i int) int {
+	f.given = true
+
+	switch {
+	case hasValue:
+		f.texts = append(f.texts, value)
+		f.uses = 0
+	case f.count:
+		f.uses++
+	case f.isBool():
+		f.texts = append(f.texts, "true")
+	case i >= len(tokens) || tokens[i] == "--" || p.names(tokens[i]):
+		p.problems = append(p.problems, f.label()+" needs a value")
+		f.broken = true
+	default:
+		f.texts = append(f.texts, tokens[i])
+		i++
+	}
+
+	return i
+}
+
+func (p *parser) unknownFlag(label string) {
+	p.unknown = true
+
+	if p.misplaced != nil && p.misplaced(label) {
+		p.problems = append(p.problems, fmt.Sprintf("put %s after the command name", label))
+
+		return
+	}
+
+	problem := "unknown flag " + label
+
+	if name, ok := strings.CutPrefix(label, "--"); ok {
+		var names []string
+
+		for _, b := range p.binders {
+			for _, f := range b.flags {
+				if !f.hidden {
+					names = append(names, f.name)
+				}
+			}
+		}
+
+		if near := nearest(name, names); near != "" {
+			problem += fmt.Sprintf(" (did you mean --%s?)", near)
+		}
+	}
+
+	p.problems = append(p.problems, problem)
+}
+
+// names reports whether all of a token is made of flags that exist. The token
+// -hello is a value, not -h followed by a mistake.
+func (p *parser) names(token string) bool {
+	if !p.isFlag(token) {
+		return false
+	}
+
+	if strings.HasPrefix(token, "--") {
+		return p.lookup(token) != nil
+	}
+
+	for letters := token[1:]; letters != ""; {
+		_, size := utf8.DecodeRuneInString(letters)
+
+		f := p.short(letters[:size])
+		if f == nil {
+			return false
+		}
+
+		letters = letters[size:]
+		if !f.isBool() && !f.count || strings.HasPrefix(letters, "=") {
+			return true // the rest is the flag's value
+		}
+	}
+
+	return true
+}

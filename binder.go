@@ -1,0 +1,323 @@
+package sealeye
+
+import (
+	"errors"
+	"fmt"
+	"reflect"
+	"strconv"
+	"strings"
+)
+
+// Binder declares which flags and arguments fill a command's input.
+type Binder struct {
+	flags     []*FlagSpec
+	forms     []form
+	exclusive [][]string
+}
+
+// field is a typed place for a value, with its rules and default.
+type field struct {
+	target  reflect.Value
+	check   func() error // runs the rules against the current value
+	choices []string
+	def     string // the default as text; empty if the default is the zero value
+}
+
+// FlagSpec describes one flag. Its methods return it, so calls can be chained.
+type FlagSpec struct {
+	field
+
+	name, short, help string
+	env               []string
+	config            string
+	required          bool
+	hidden            bool
+	count             bool
+
+	given  bool // used on the command line
+	broken bool // used without the value it needs
+	set    bool // filled from the command line, environment or config
+
+	uses  int      // for a counted flag, times used without a value
+	texts []string // values from the command line
+}
+
+// ArgSpec describes one argument.
+type ArgSpec struct {
+	field
+
+	name, help string
+	list       bool
+	optional   bool
+}
+
+type form []ArgSpec
+
+// Flag declares a flag that fills p. The current value of *p is its default.
+// short is a single character, or empty for none.
+//
+// Supported types are strings, booleans, numbers, [time.Duration], types with
+// an UnmarshalText method, and pointers to or slices of those. A pointer stays
+// nil when nothing sets it. A slice flag can be repeated, and its first use
+// replaces the default.
+func (b *Binder) Flag[T any](p *T, name, short, help string, rules ...Rule[T]) *FlagSpec {
+	f := &FlagSpec{field: newField(p, rules), name: name, short: short, help: help}
+	b.flags = append(b.flags, f)
+
+	return f
+}
+
+// Count declares a flag that counts its uses, so -vvv sets 3. It also accepts
+// a number, as in --verbose=3.
+func (b *Binder) Count(p *int, name, short, help string) *FlagSpec {
+	f := b.Flag(p, name, short, help)
+	f.count = true
+
+	return f
+}
+
+// Exclusive declares that at most one of the named flags may be used on one
+// command line.
+func (b *Binder) Exclusive(names ...string) {
+	b.exclusive = append(b.exclusive, names)
+}
+
+// Form declares the arguments the command takes. Call it once for each accepted
+// shape. Shapes are told apart by how many arguments they take. A command that
+// never calls Form takes no arguments.
+func (b *Binder) Form(args ...ArgSpec) {
+	b.forms = append(b.forms, args)
+}
+
+// Env names environment variables that fill the flag when it isn't on the
+// command line. The first one that is set and not empty is used. For a slice
+// the value is split at commas.
+func (f *FlagSpec) Env(names ...string) *FlagSpec {
+	f.env = append(f.env, names...)
+
+	return f
+}
+
+// Config names the config key that fills the flag when neither the command line
+// nor the environment does.
+func (f *FlagSpec) Config(key string) *FlagSpec {
+	f.config = key
+
+	return f
+}
+
+// Required rejects a command line where no source sets the flag.
+func (f *FlagSpec) Required() *FlagSpec {
+	f.required = true
+
+	return f
+}
+
+// Hidden leaves the flag out of help.
+func (f *FlagSpec) Hidden() *FlagSpec {
+	f.hidden = true
+
+	return f
+}
+
+// Arg describes one argument that fills p.
+func Arg[T any](p *T, name string, rules ...Rule[T]) ArgSpec {
+	return ArgSpec{field: newField(p, rules), name: name}
+}
+
+// Args describes an argument that takes one or more values. It must come last.
+// The rules check each value.
+func Args[T any](p *[]T, name string, rules ...Rule[T]) ArgSpec {
+	return ArgSpec{field: newField(p, []Rule[[]T]{Each(rules...)}), name: name, list: true}
+}
+
+// Optional lets the argument be left out.
+func (a ArgSpec) Optional() ArgSpec {
+	a.optional = true
+
+	return a
+}
+
+// Help sets the argument's help text.
+func (a ArgSpec) Help(text string) ArgSpec {
+	a.help = text
+
+	return a
+}
+
+func newField[T any](p *T, rules []Rule[T]) field {
+	f := field{
+		target:  reflect.ValueOf(p).Elem(),
+		check:   func() error { return checkAll(rules, *p) },
+		choices: allChoices(rules),
+	}
+
+	if !f.target.IsZero() {
+		f.def = formatValue(f.target)
+	}
+
+	return f
+}
+
+func formatValue(v reflect.Value) string {
+	switch {
+	case isList(v.Type()):
+		texts := make([]string, v.Len())
+		for i := range texts {
+			texts[i] = formatValue(v.Index(i))
+		}
+
+		return strings.Join(texts, ",")
+	case v.Kind() == reflect.Pointer:
+		return formatValue(v.Elem())
+	default:
+		return fmt.Sprint(v.Interface())
+	}
+}
+
+// flagLabel is how messages and help refer to a flag.
+func (f *FlagSpec) label() string { return "--" + f.name }
+
+// isBool reports whether the flag is complete without a value.
+func (f *FlagSpec) isBool() bool {
+	t := f.target.Type()
+	if t.Kind() == reflect.Pointer {
+		t = t.Elem()
+	}
+
+	return t.Kind() == reflect.Bool && !unmarshals(t)
+}
+
+func (a ArgSpec) label() string { return "<" + a.name + ">" }
+
+// usage is the argument as shown in a usage line.
+func (a ArgSpec) usage() string {
+	text := a.label()
+	if a.list {
+		text += "..."
+	}
+
+	if a.optional {
+		text = "[" + text + "]"
+	}
+
+	return text
+}
+
+func (f form) usage() string {
+	if len(f) == 0 {
+		return "(none)"
+	}
+
+	parts := make([]string, len(f))
+	for i, a := range f {
+		parts[i] = a.usage()
+	}
+
+	return strings.Join(parts, " ")
+}
+
+// limits returns how many arguments the shape takes. most is -1 for no limit.
+func (f form) limits() (int, int) {
+	least, most := 0, len(f)
+
+	for _, a := range f {
+		if !a.optional {
+			least++
+		}
+
+		if a.list {
+			most = -1
+		}
+	}
+
+	return least, most
+}
+
+func (f form) accepts(n int) bool {
+	least, most := f.limits()
+
+	return n >= least && (most < 0 || n <= most)
+}
+
+// quietLevel is the value of --quiet. Scripts may set it with true or false.
+type quietLevel int
+
+func (q *quietLevel) UnmarshalText(text []byte) error {
+	if b, err := strconv.ParseBool(string(text)); err == nil {
+		*q = 0
+		if b {
+			*q = 1
+		}
+
+		return nil
+	}
+
+	n, err := strconv.Atoi(string(text))
+	if err != nil || n < 0 {
+		return errors.New("must be 0, 1, 2, true or false")
+	}
+
+	*q = quietLevel(n)
+
+	return nil
+}
+
+// globals holds the built-in flags of one run.
+type globals struct {
+	help, version, json, plain bool
+	quiet                      quietLevel
+	configPath                 string
+
+	binder                Binder
+	helpFlag, versionFlag *FlagSpec
+	quietFlag, jsonFlag   *FlagSpec
+	configFlag            *FlagSpec
+}
+
+func (a *App) builtins() Builtins {
+	if a.Builtins != nil {
+		return *a.Builtins
+	}
+
+	return DefaultBuiltins()
+}
+
+func (a *App) newGlobals() *globals {
+	g, names := new(globals), a.builtins()
+
+	env := func(f *FlagSpec, name string) {
+		if a.EnvPrefix != "" {
+			f.Env(a.EnvPrefix + "_" + name)
+		}
+	}
+
+	if n := names.Help; n != (FlagName{}) {
+		g.helpFlag = g.binder.Flag(&g.help, n.Long, n.Short, "show help")
+	}
+
+	if n := names.JSON; n != (FlagName{}) {
+		g.jsonFlag = g.binder.Flag(&g.json, n.Long, n.Short, "print the result as JSON")
+		env(g.jsonFlag, "JSON")
+	}
+
+	if n := names.Plain; n != (FlagName{}) {
+		env(g.binder.Flag(&g.plain, n.Long, n.Short, "turn off animation and colour"), "PLAIN")
+	}
+
+	if n := names.Quiet; n != (FlagName{}) {
+		g.quietFlag = g.binder.Flag(&g.quiet, n.Long, n.Short, "show less; repeat to show only errors")
+		g.quietFlag.count = true
+		env(g.quietFlag, "QUIET")
+	}
+
+	if c := a.Config; c != nil && c.Flag != "" {
+		g.configFlag = g.binder.Flag(&g.configPath, c.Flag, c.Short, c.Help)
+	}
+
+	if n := names.Version; n != (FlagName{}) {
+		g.versionFlag = g.binder.Flag(&g.version, n.Long, n.Short, "show the version")
+	}
+
+	return g
+}

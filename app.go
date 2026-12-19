@@ -1,0 +1,184 @@
+package sealeye
+
+import (
+	"context"
+	"io"
+	"reflect"
+)
+
+// App is a command-line program.
+//
+// An App, and every [Group] and [Command] in it, is a definition. Running it
+// never changes it, so one App can be run many times and in parallel.
+type App struct {
+	Name  string
+	Short string // one line, shown in help
+	Long  string // replaces Short at the top of the app's own help
+
+	// EnvPrefix turns on environment variables for the built-in flags. With the
+	// prefix DEMO they are DEMO_QUIET, DEMO_JSON and DEMO_PLAIN.
+	EnvPrefix string
+
+	Commands []Node
+
+	// Root, if set, is the command that runs when no subcommand is named.
+	Root Node
+
+	// Config describes the app's config file. Nil means there isn't one.
+	Config *Config
+
+	// Builtins renames or removes the built-in flags. Nil means [DefaultBuiltins].
+	Builtins *Builtins
+
+	// Around, if set, wraps every command's Run. Call next to run the command.
+	Around func(ctx context.Context, io *IO, next func(context.Context) error) error
+
+	// UI draws progress and colours text on a terminal. Nil means plain text.
+	UI UI
+
+	// Help, if set, replaces the layout of help pages. Its output isn't coloured.
+	Help func(w io.Writer, data HelpData) error
+}
+
+// Node is a [Command] or a [Group].
+type Node interface {
+	describe() nodeInfo
+}
+
+// Command is something the user can run. In holds its flags and arguments, and
+// Out is its result. Out must be a string, [None] or a type with the method
+// WriteText(io.Writer) error, which may use [Paint] and [NewTable].
+type Command[In, Out any] struct {
+	Name    string
+	Aliases []string
+	Short   string // one line, shown in lists and help
+	Long    string // replaces Short at the top of the command's own help
+
+	// Examples are complete command lines without the app's name.
+	Examples []string
+
+	Hidden     bool   // leave the command out of help
+	Deprecated string // if set, running the command warns with this text
+	NoConfig   bool   // never read the config file for this command
+
+	// Input declares the command's flags and arguments. The value a field has
+	// when it is declared is its default. Input runs often and must do nothing else.
+	Input func(b *Binder, in *In)
+
+	// Validate checks several values together, after each has passed its own
+	// rules. It may also change the input.
+	Validate func(in *In) error
+
+	// Run does the work.
+	Run func(ctx context.Context, io *IO, in In) (Out, error)
+}
+
+// Group is a named set of commands. Running a group on its own shows its help.
+type Group struct {
+	Name       string
+	Aliases    []string
+	Short      string
+	Long       string
+	Hidden     bool
+	Deprecated string
+	Commands   []Node
+}
+
+// None is the input of a command without flags or arguments, and the result of
+// a command that has nothing to report.
+type None struct{}
+
+// FlagName names a built-in flag. The zero value removes the flag.
+type FlagName struct{ Long, Short string }
+
+// Builtins names the flags that every command accepts.
+type Builtins struct{ Help, Version, Quiet, JSON, Plain FlagName }
+
+// DefaultBuiltins returns the names used when [App.Builtins] is nil.
+func DefaultBuiltins() Builtins {
+	return Builtins{
+		Help:    FlagName{Long: "help", Short: "h"},
+		Version: FlagName{Long: "version"},
+		Quiet:   FlagName{Long: "quiet", Short: "q"},
+		JSON:    FlagName{Long: "json", Short: "j"},
+		Plain:   FlagName{Long: "plain"},
+	}
+}
+
+// nodeInfo is what the rest of the package knows about a command or group.
+type nodeInfo struct {
+	name, short, long string
+	aliases, examples []string
+	hidden            bool
+	deprecated        string
+	noConfig          bool
+	children          []Node
+	problems          []string     // mistakes visible without binding
+	noResult          bool         // the result is None
+	bind              func() *call // nil for a group
+}
+
+// call is one use of a command, with its own input value.
+type call struct {
+	binder   *Binder
+	input    func() any
+	validate func() error
+	run      func(context.Context, *IO) (any, error)
+}
+
+func (g *Group) describe() nodeInfo {
+	return nodeInfo{
+		name: g.Name, short: g.Short, long: g.Long, aliases: g.Aliases,
+		hidden: g.Hidden, deprecated: g.Deprecated, children: g.Commands,
+	}
+}
+
+func (c *Command[In, Out]) describe() nodeInfo {
+	info := nodeInfo{
+		name: c.Name, short: c.Short, long: c.Long, aliases: c.Aliases, examples: c.Examples,
+		hidden: c.Hidden, deprecated: c.Deprecated, noConfig: c.NoConfig,
+		noResult: reflect.TypeFor[Out]() == reflect.TypeFor[None](),
+		bind:     c.bind,
+	}
+
+	if c.Run == nil {
+		info.problems = append(info.problems, "Run is missing")
+	}
+
+	if t := reflect.TypeFor[Out](); !info.noResult && !hasText(t) {
+		info.problems = append(info.problems, "result type "+t.String()+" has no WriteText method")
+	}
+
+	return info
+}
+
+func (c *Command[In, Out]) bind() *call {
+	in, b := new(In), new(Binder)
+	if c.Input != nil {
+		c.Input(b, in)
+	}
+
+	return &call{
+		binder: b,
+		input:  func() any { return *in },
+		validate: func() error {
+			if c.Validate == nil {
+				return nil
+			}
+
+			return c.Validate(in)
+		},
+		run: func(ctx context.Context, streams *IO) (any, error) { return c.Run(ctx, streams, *in) },
+	}
+}
+
+type textWriter interface {
+	WriteText(w io.Writer) error
+}
+
+// hasText reports whether a result of type t can be printed as text.
+func hasText(t reflect.Type) bool {
+	writer := reflect.TypeFor[textWriter]()
+
+	return t.Kind() == reflect.String || t.Implements(writer) || reflect.PointerTo(t).Implements(writer)
+}

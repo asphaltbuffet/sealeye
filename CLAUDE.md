@@ -1,0 +1,60 @@
+# CLAUDE.md
+
+## Agent skills
+
+### Issue tracker
+
+Issues and specs live in GitHub Issues at `asphaltbuffet/sealeye`, managed with `gh`. See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+The five default labels: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`. See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context: one `GLOSSARY.md` and `docs/adr/` at the repo root. See `docs/agents/domain.md`.
+
+## Development
+
+All tools come from the dev shell in `flake.nix`. Enter it with `direnv` or `nix develop`, or
+prefix a command: `nix develop --command mise run dev`. `mise` only runs tasks; don't add tools
+to it.
+
+- `mise run dev`: lint, then test with the race detector
+- `mise run fmt`: format Go and Nix
+- `go test . -run Help -update`: accept changed help pages in `testdata/help`
+- `go test ./examples/harbor -run Help -update`: the same for the example
+- `mise run gifs`: record `docs/images` again, after a change to how things look
+
+The README quotes `examples/harbor`, and a test there compares them: code after `<!-- harbor: FILE.go -->`,
+output after `<!-- harbor -->`. Judge and document looks with it.
+
+## Rules for the code
+
+- No dependency on Cobra, pflag, Kong or Fang. In the library, only `viperconfig` may
+  import Viper, and only `charmui` may import Charm packages. The example may use Viper.
+- Only `main.go` may use the process's arguments, environment, streams, signals or exit. A
+  test enforces this.
+- A run never writes to an `App`, `Group` or `Command`. Run state lives in `session`.
+- No package-level variables that change, except in `version`.
+- stdout carries a command's result and nothing else.
+- Everything written to the terminal goes through `display`, which holds one lock. Never
+  write to `IO.Out` or `IO.Err` while holding it.
+- Write the failing test first. Tests use the standard `testing` package and run in parallel.
+
+## Where things are
+
+| File | Holds |
+|---|---|
+| `app.go`, `binder.go`, `check.go` | definitions, declaring inputs, checking definitions |
+| `rules.go`, `value.go` | validation rules, turning text into typed values |
+| `route.go`, `parse.go` | one run's state and finding the command; reading flags |
+| `source.go`, `resolve.go` | environment and config; filling and validating the input |
+| `invoke.go`, `output.go`, `errors.go` | running a command, printing results and errors |
+| `help.go`, `suggest.go` | help pages, "did you mean" |
+| `text.go` | styles and tables in results |
+| `io.go`, `prompt.go`, `main.go` | what handlers get, prompts, the real process |
+| `ui.go`, `progress.go`, `display.go` | how things look, tasks, drawing on the terminal |
+| `version/`, `sealeyetest/` | build version, test helpers |
+| `viperconfig/`, `charmui/` | Viper, the Charm look |
+| `examples/harbor/`, `docs/tapes/` | the example program, and recordings of it |
