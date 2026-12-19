@@ -9,6 +9,8 @@ import (
 	"io"
 	"reflect"
 	"strings"
+
+	"github.com/asphaltbuffet/sealeye/version"
 )
 
 // Exit codes that the library chooses itself.
@@ -177,4 +179,29 @@ func (s *session) usage() string {
 	}
 
 	return s.path + " " + args + " [flags]"
+}
+
+// wantsVersion reports whether to show the version instead of running a command.
+func (s *session) wantsVersion() bool {
+	return s.globals.version && len(s.parser.problems)+len(s.globalProblems) == 0
+}
+
+func (s *session) writeVersion(w io.Writer) error {
+	info := version.Get()
+	text := []byte(s.app.Name + " " + info.String() + "\n")
+
+	if s.json() {
+		indented, err := json.MarshalIndent(info, "", "  ")
+		if err != nil {
+			return fmt.Errorf("writing version: %w", err)
+		}
+
+		text = fmt.Appendln(nil, string(indented))
+	}
+
+	if _, err := w.Write(text); err != nil {
+		return fmt.Errorf("writing version: %w", err)
+	}
+
+	return nil
 }

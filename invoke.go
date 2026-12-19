@@ -3,6 +3,7 @@ package sealeye
 import (
 	"context"
 	"errors"
+	"io"
 )
 
 // Outcome is how one run ended.
@@ -20,8 +21,19 @@ func (a *App) Invoke(ctx context.Context, inv Invocation) Outcome {
 
 	streams := s.newIO()
 
-	if s.wantsHelp() {
-		err := s.writeHelp(streams.Out)
+	var page func(io.Writer) error
+
+	switch {
+	case s.globals.help:
+		page = s.writeHelp
+	case s.wantsVersion():
+		page = s.writeVersion
+	case s.wantsHelp():
+		page = s.writeHelp
+	}
+
+	if page != nil {
+		err := page(streams.Out)
 
 		return Outcome{Code: s.report(ctx, streams, err), Err: err}
 	}
