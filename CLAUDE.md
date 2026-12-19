@@ -26,12 +26,15 @@ to it.
 
 ## Rules for the code
 
-- No dependency on Cobra, pflag, Kong or Fang. Only `viperconfig` may import Viper.
+- No dependency on Cobra, pflag, Kong or Fang. Only `viperconfig` may import Viper, and only
+  `charmui` may import Charm packages.
 - Only `main.go` may use the process's arguments, environment, streams, signals or exit. A
   test enforces this.
 - A run never writes to an `App`, `Group` or `Command`. Run state lives in `session`.
 - No package-level variables that change, except in `version`.
 - stdout carries a command's result and nothing else.
+- Everything written to the terminal goes through `display`, which holds one lock. Never
+  write to `IO.Out` or `IO.Err` while holding it.
 - Write the failing test first. Tests use the standard `testing` package and run in parallel.
 
 ## Where things are
@@ -45,4 +48,6 @@ to it.
 | `invoke.go`, `output.go`, `errors.go` | running a command, printing results and errors |
 | `help.go`, `suggest.go` | help pages, "did you mean" |
 | `io.go`, `prompt.go`, `main.go` | what handlers get, prompts, the real process |
-| `version/`, `sealeyetest/`, `viperconfig/` | build version, test helpers, Viper |
+| `ui.go`, `progress.go`, `display.go` | how things look, tasks, drawing on the terminal |
+| `version/`, `sealeyetest/` | build version, test helpers |
+| `viperconfig/`, `charmui/` | Viper, the Charm look |

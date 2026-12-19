@@ -8,10 +8,11 @@ A Go library for building command-line tools whose commands are easy to test.
   as JSON.
 - **Short tests.** Run any command line in memory, with no captured globals and no setup.
 - **Built in:** `--help`, `--version`, `--quiet`, `--json`, `--plain`, config files,
-  environment variables, prompts, suggestions for typing mistakes and sensible exit codes.
+  environment variables, prompts, progress bars, suggestions for typing mistakes and
+  sensible exit codes.
 
-> **Status:** early. The API will change before 1.0. Progress bars, shell completion and man
-> pages aren't written yet.
+> **Status:** early. The API will change before 1.0. Shell completion and man pages aren't
+> written yet.
 
 Needs Go 1.27 or later.
 
@@ -154,6 +155,47 @@ b.Flag(&in.Tags, "tag", "t", "labels", sealeye.Each(sealeye.NotEmpty()))
 b.Flag(&in.Timeout, "timeout", "", "time limit", sealeye.IfSet(sealeye.Min(time.Second)))
 ```
 
+## Progress
+
+`Do` shows that something is going on. It is a spinner until the task knows its total, and
+then a bar. A task is also a writer, so it can follow a copy:
+
+```go
+err := io.Do(ctx, "Downloading", func(ctx context.Context, task *sealeye.Task) error {
+	task.Total(resp.ContentLength)
+	_, err := fileio.Copy(file, fileio.TeeReader(resp.Body, task))
+	return err
+})
+```
+
+(`fileio` is the standard `io` package, renamed because the handler's `io` hides it.)
+
+`Tasks` shows several rows, which may run in parallel:
+
+```go
+err := io.Tasks(ctx, func(ctx context.Context, list *sealeye.TaskList) error {
+	one, two := list.Add("Part 1"), list.Add("Part 2")
+	one.Start()
+	one.Done("280")
+	two.Start()
+	two.Fail("got 9, expected 8")
+	return nil
+})
+```
+
+Animation and colour need a `UI`. `charmui` is one, styled with
+[Lip Gloss](https://github.com/charmbracelet/lipgloss) in your terminal's own 16 colours:
+
+```go
+app := &sealeye.App{Name: "hello", UI: charmui.New()}
+```
+
+Without a `UI`, and with `--plain`, in a pipe, in a test or on a `TERM=dumb` terminal, each
+task prints a line when it starts and one when it ends. The display disappears when the work
+is done. Meanwhile, print through `io`: whole lines appear above the display and prompts
+pause it, but anything written to `os.Stderr` directly will garble it. `NO_COLOR` turns off
+colour, also in help and messages.
+
 ## Exit codes
 
 | Case | Printed to stderr | Code |
@@ -170,13 +212,13 @@ b.Flag(&in.Timeout, "timeout", "", "time limit", sealeye.IfSet(sealeye.Min(time.
 
 | Output | normal | `-q` | `-qq` |
 |---|---|---|---|
-| Status | shown | hidden | hidden |
+| Progress and status | shown | hidden | hidden |
 | Warnings | shown | shown | hidden |
 | Result as text | shown | shown | hidden |
 | Result with `--json` | shown | shown | shown |
 | Errors | shown | shown | shown |
 
-`--json` also hides status lines and prints errors as a JSON object on stderr. With
+`--json` also hides progress and status lines, and prints errors as a JSON object on stderr. With
 `EnvPrefix: "HELLO"`, the variables `HELLO_QUIET`, `HELLO_JSON` and `HELLO_PLAIN` work too.
 
 ## Version

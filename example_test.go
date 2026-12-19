@@ -73,3 +73,31 @@ func Example() {
 	// Hello, Ada!
 	// Hello, Ada!
 }
+
+func ExampleIO_Tasks() {
+	app := &sealeye.App{Name: "hello", Commands: []sealeye.Node{
+		&sealeye.Command[sealeye.None, sealeye.None]{
+			Name: "work",
+			Run: func(ctx context.Context, io *sealeye.IO, _ sealeye.None) (sealeye.None, error) {
+				return sealeye.None{}, io.Tasks(ctx, func(_ context.Context, list *sealeye.TaskList) error {
+					one, two := list.Add("Part 1"), list.Add("Part 2")
+					one.Start()
+					one.Done("280")
+					two.Start()
+					two.Fail("got 9, expected 8")
+
+					return nil
+				})
+			},
+		},
+	}}
+
+	// Without a terminal, progress is plain lines on stderr.
+	app.Invoke(context.Background(), sealeye.Invocation{Args: []string{"work"}, Stderr: os.Stdout})
+
+	// Output:
+	// Part 1
+	// Part 1: done (280)
+	// Part 2
+	// Part 2: failed (got 9, expected 8)
+}
