@@ -61,7 +61,7 @@ func (a *App) completionCommand(name string) Node {
 		Short: "print a completion script for your shell",
 		Long: "Print a script that lets your shell complete " + a.Name + "'s commands, flags and values.\n\n" +
 			"bash, in ~/.bashrc:\n" +
-			"  source <(" + line + " bash)\n\n" +
+			"  eval \"$(" + line + " bash)\"\n\n" +
 			"zsh, in ~/.zshrc, after compinit:\n" +
 			"  source <(" + line + " zsh)\n\n" +
 			"fish:\n" +
