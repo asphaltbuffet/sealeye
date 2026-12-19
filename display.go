@@ -1,14 +1,177 @@
 package sealeye
 
 import (
+	"fmt"
 	"io"
+	"slices"
+	"strings"
 	"sync"
+	"time"
+)
+
+// redrawInterval is the time between pictures. The first one waits this long
+// too, so that quick work doesn't flicker.
+const redrawInterval = 100 * time.Millisecond
+
+// The size of a terminal that doesn't tell.
+const (
+	defaultWidth  = 80
+	defaultHeight = 24
 )
 
 // display is what one run shows on the terminal. Its lock also guards the tasks
 // and every write to stderr, so that lines from several goroutines stay whole.
 type display struct {
-	mu sync.Mutex
+	session *session
+	out     io.Writer // stderr
+
+	mu    sync.Mutex
+	lists int           // open task lists; the display is on while there are any
+	tasks []*Task       // in the order they were added
+	since time.Time     // when the display was turned on
+	stop  chan struct{} // ends the timer
+	drawn int           // lines of the last picture, 0 if there is none
+}
+
+// open turns the display on for one more list.
+func (d *display) open() {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+
+	d.lists++
+	if d.lists == 1 {
+		d.since, d.stop = time.Now(), make(chan struct{})
+
+		go d.run(d.stop)
+	}
+}
+
+// close removes a list's rows, and turns the display off after the last list.
+// The caller holds the lock.
+func (d *display) close(list *TaskList) {
+	d.tasks = slices.DeleteFunc(d.tasks, func(t *Task) bool { return t.list == list })
+
+	d.lists--
+	if d.lists == 0 {
+		close(d.stop)
+		d.clear()
+	} else if d.drawn > 0 {
+		d.draw()
+	}
+}
+
+func (d *display) run(stop <-chan struct{}) {
+	ticker := time.NewTicker(redrawInterval)
+	defer ticker.Stop()
+
+	for {
+		select {
+		case <-stop:
+			return
+		case <-ticker.C:
+		}
+
+		d.mu.Lock()
+
+		select {
+		case <-stop: // turned off while this waited for the lock
+		default:
+			d.draw()
+		}
+
+		d.mu.Unlock()
+	}
+}
+
+// draw replaces the last picture with a new one, in a single write.
+func (d *display) draw() {
+	lines := d.picture()
+	text := d.eraser() + strings.Join(lines, "\n")
+	d.drawn = len(lines)
+
+	if text != "" {
+		_, _ = io.WriteString(d.out, text) // progress is not worth failing for
+	}
+}
+
+func (d *display) clear() {
+	if d.drawn > 0 {
+		_, _ = io.WriteString(d.out, d.eraser())
+		d.drawn = 0
+	}
+}
+
+// eraser returns the codes that remove the last picture and leave the cursor
+// where it began.
+func (d *display) eraser() string {
+	switch d.drawn {
+	case 0:
+		return ""
+	case 1:
+		return "\r\x1b[J"
+	default:
+		return fmt.Sprintf("\r\x1b[%dA\x1b[J", d.drawn-1)
+	}
+}
+
+func (d *display) picture() []string {
+	if len(d.tasks) == 0 {
+		return nil
+	}
+
+	width, height := d.session.inv.Size()
+	if width <= 0 || height <= 0 {
+		width, height = defaultWidth, defaultHeight
+	}
+
+	// A picture as tall as the terminal would scroll, and couldn't be erased.
+	limit := max(height-1, 1)
+	rows, hidden := d.rows(limit)
+
+	text := d.session.app.UI.Frame(Frame{
+		Rows: rows, Hidden: hidden, Width: width,
+		Color: d.session.color(d.session.inv.StderrTTY), Elapsed: time.Since(d.since),
+	})
+	lines := strings.Split(strings.TrimRight(text, "\n"), "\n")
+
+	return lines[:min(len(lines), limit)]
+}
+
+// rows returns the rows to show and how many don't fit. If some don't, those
+// that still have work to do come first.
+func (d *display) rows(limit int) ([]Row, int) {
+	tasks, hidden := d.tasks, 0
+
+	if len(tasks) > limit {
+		tasks = slices.Clone(tasks)
+		slices.SortStableFunc(tasks, func(a, b *Task) int { return a.row.State.urgency() - b.row.State.urgency() })
+
+		shown := max(limit-1, 1) // one line says how many are hidden
+		tasks, hidden = tasks[:shown], len(tasks)-shown
+	}
+
+	rows := make([]Row, len(tasks))
+	for i, t := range tasks {
+		rows[i] = t.row
+		if t.row.State == StateRunning {
+			rows[i].Elapsed = time.Since(t.started)
+		}
+	}
+
+	return rows, hidden
+}
+
+// urgency orders states for a display that can't show every row.
+func (s State) urgency() int {
+	switch s {
+	case StateRunning:
+		return 0
+	case StateWaiting:
+		return 1
+	case StateDone, StateFailed:
+	}
+
+	return 2 //nolint:mnd // after the other two
 }
 
 // displayWriter writes to a stream that the display shares.

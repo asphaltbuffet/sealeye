@@ -35,8 +35,13 @@ func (s *IO) Do(ctx context.Context, label string, work func(ctx context.Context
 // Tasks is like [IO.Do] for work with several parts, each on its own row. The
 // parts may run in parallel.
 func (s *IO) Tasks(ctx context.Context, work func(ctx context.Context, list *TaskList) error) error {
-	list := &TaskList{io: s, display: s.session.display}
-	list.plain = s.Quiet() == 0 && !s.JSON()
+	visible := s.Quiet() == 0 && !s.JSON()
+	live := visible && s.session.live()
+	list := &TaskList{io: s, display: s.session.display, live: live, plain: visible && !live}
+
+	if live {
+		list.display.open()
+	}
 
 	defer list.close()
 
@@ -47,13 +52,23 @@ func (s *IO) Tasks(ctx context.Context, work func(ctx context.Context, list *Tas
 type TaskList struct {
 	io      *IO
 	display *display
+	live    bool // draw on the terminal
 	plain   bool // print a line when a task starts and when it ends
 	closed  bool // guarded by display.mu
 }
 
 // Add adds a row for work that hasn't started.
 func (l *TaskList) Add(label string) *Task {
-	return &Task{list: l, row: Row{Label: oneLine(label)}}
+	t := &Task{list: l, row: Row{Label: oneLine(label)}}
+
+	l.display.mu.Lock()
+	defer l.display.mu.Unlock()
+
+	if l.live && !l.closed {
+		l.display.tasks = append(l.display.tasks, t)
+	}
+
+	return t
 }
 
 func (l *TaskList) close() {
@@ -61,6 +76,9 @@ func (l *TaskList) close() {
 	defer l.display.mu.Unlock()
 
 	l.closed = true
+	if l.live {
+		l.display.close(l)
+	}
 }
 
 // Task is one row of progress. Its methods are safe to call from several

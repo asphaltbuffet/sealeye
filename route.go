@@ -26,7 +26,8 @@ type session struct {
 }
 
 func (a *App) newSession(inv Invocation) *session {
-	s := &session{app: a, inv: inv, globals: a.newGlobals(), path: a.Name, display: new(display)}
+	s := &session{app: a, inv: inv, globals: a.newGlobals(), path: a.Name}
+	s.display = &display{session: s}
 	s.parser = &parser{binders: []*Binder{&s.globals.binder}}
 	s.source = sync.OnceValues(s.openSource)
 	s.info = nodeInfo{name: a.Name, short: a.Short, long: a.Long, children: a.Commands}
