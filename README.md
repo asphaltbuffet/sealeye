@@ -193,7 +193,8 @@ app := &sealeye.App{Name: "hello", UI: charmui.New()}
 Without a `UI`, and with `--plain`, in a pipe, in a test or on a `TERM=dumb` terminal, each
 task prints a line when it starts and one when it ends. The display disappears when the work
 is done. Meanwhile, print through `io`: whole lines appear above the display and prompts
-pause it, but anything written to `os.Stderr` directly will garble it. `NO_COLOR` turns off
+pause it, but anything written to `os.Stderr` directly will garble it. A child
+process that is given `io.Err` writes to a pipe, so it may show less than on a terminal. `NO_COLOR` turns off
 colour, also in help and messages.
 
 ## Exit codes

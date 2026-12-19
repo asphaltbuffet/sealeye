@@ -60,3 +60,14 @@ func TestWhenColourAndLiveDisplayAreAllowed(t *testing.T) {
 		})
 	}
 }
+
+func TestAbandonedDisplayIsNeverDrawnAgain(t *testing.T) {
+	t.Parallel()
+
+	d := visualRun(nil).display
+	d.abandon()
+
+	if d.mu.TryLock() {
+		t.Error("another goroutine could still draw")
+	}
+}

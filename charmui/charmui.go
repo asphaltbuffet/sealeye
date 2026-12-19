@@ -6,6 +6,7 @@ package charmui
 
 import (
 	"fmt"
+	"math/bits"
 	"strings"
 	"time"
 	"unicode"
@@ -147,16 +148,27 @@ func end(r sealeye.Row, withBar bool) (string, string) {
 	bar, rest := "", "  "+short(r.Elapsed)
 
 	if r.State == sealeye.StateRunning && r.Total > 0 {
-		part := min(max(float64(r.Current)/float64(r.Total), 0), 1)
-		rest = fmt.Sprintf(" %3d%%", int(part*percent)) + rest
+		rest = fmt.Sprintf(" %3d%%", share(r, percent)) + rest
 
 		if withBar {
-			cells := int(part * barCells)
+			cells := share(r, barCells)
 			bar = "  " + strings.Repeat("█", cells) + strings.Repeat("░", barCells-cells)
 		}
 	}
 
 	return bar, rest
+}
+
+// share returns how much of parts is done, rounded down. The product may need more
+// than 64 bits.
+//
+//nolint:gosec // nothing here is negative or larger than it started
+func share(r sealeye.Row, parts int) int {
+	current := uint64(min(max(r.Current, 0), r.Total))
+	high, low := bits.Mul64(current, uint64(parts))
+	done, _ := bits.Div64(high, low, uint64(r.Total))
+
+	return int(done)
 }
 
 // short writes a duration in a few characters.

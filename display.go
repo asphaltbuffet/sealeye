@@ -20,6 +20,10 @@ const (
 	defaultHeight = 24
 )
 
+// keyWidth is the room left for the ^C that a terminal shows at the cursor. If
+// it wrapped, the picture could no longer be erased.
+const keyWidth = 2
+
 // display is what one run shows on the terminal. Its lock also guards the tasks
 // and every write to stderr, so that lines from several goroutines stay whole.
 type display struct {
@@ -67,7 +71,10 @@ func (d *display) close(list *TaskList) {
 	if d.lists == 0 {
 		close(d.stop)
 		d.clear()
-		d.release()
+
+		if d.paused == 0 { // otherwise resume does it
+			d.release()
+		}
 	} else if d.drawn > 0 {
 		d.draw()
 	}
@@ -106,16 +113,29 @@ func (d *display) pause() {
 	d.release()
 }
 
-// resume ends a pause. answered says whether someone typed a line, which leaves
-// the cursor on a new one.
+// resume ends a pause and writes what other goroutines printed meanwhile.
+// answered says whether someone typed a line, which leaves the cursor on a new
+// one.
 func (d *display) resume(answered bool) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 
-	d.paused--
 	if answered {
 		d.midLine = false
 	}
+
+	d.paused--
+	if d.paused > 0 {
+		return
+	}
+
+	waiting := slices.ContainsFunc(d.writers, func(w *displayWriter) bool { return len(w.held) > 0 })
+	if waiting && d.midLine {
+		_, _ = io.WriteString(d.out, "\n") // the question was not answered
+		d.midLine = false
+	}
+
+	d.release()
 }
 
 // abandon removes the display for good, because the program is about to exit. It
@@ -144,7 +164,7 @@ func (d *display) draw() {
 	}
 
 	lines := d.picture()
-	text := d.eraser() + strings.Join(lines, "\n")
+	text := d.replace(lines)
 	d.drawn = len(lines)
 
 	if d.midLine && len(lines) > 0 {
@@ -159,22 +179,47 @@ func (d *display) draw() {
 
 func (d *display) clear() {
 	if d.drawn > 0 {
-		_, _ = io.WriteString(d.out, d.eraser())
+		_, _ = io.WriteString(d.out, d.replace(nil))
 		d.drawn = 0
 	}
 }
 
-// eraser returns the codes that remove the last picture and leave the cursor
-// where it began.
-func (d *display) eraser() string {
-	switch d.drawn {
-	case 0:
-		return ""
-	case 1:
-		return "\r\x1b[J"
-	default:
-		return fmt.Sprintf("\r\x1b[%dA\x1b[J", d.drawn-1)
+// replace returns the text that puts lines where the last picture is, and leaves
+// the cursor on the last of them. It erases one line at a time. Erasing the rest
+// of the screen at once would be shorter, but tmux copies the screen to its
+// history when a program does that in the top left corner.
+func (d *display) replace(lines []string) string {
+	var text strings.Builder
+
+	if d.drawn > 0 {
+		text.WriteString("\r" + up(d.drawn-1))
 	}
+
+	total := max(len(lines), d.drawn)
+
+	for i := range total {
+		if i > 0 {
+			text.WriteByte('\n')
+		}
+
+		text.WriteString("\x1b[K")
+
+		if i < len(lines) {
+			text.WriteString(lines[i])
+		}
+	}
+
+	text.WriteString(up(total - max(len(lines), 1)))
+
+	return text.String()
+}
+
+func up(lines int) string {
+	if lines <= 0 {
+		return ""
+	}
+
+	return fmt.Sprintf("\x1b[%dA", lines)
 }
 
 func (d *display) picture() []string {
@@ -192,7 +237,7 @@ func (d *display) picture() []string {
 	rows, hidden := d.rows(limit)
 
 	text := d.session.app.UI.Frame(Frame{
-		Rows: rows, Hidden: hidden, Width: width,
+		Rows: rows, Hidden: hidden, Width: max(width-keyWidth, 1),
 		Color: d.session.color(d.session.inv.StderrTTY), Elapsed: time.Since(d.since),
 	})
 	lines := strings.Split(strings.TrimRight(text, "\n"), "\n")
@@ -238,7 +283,8 @@ func (s State) urgency() int {
 }
 
 // displayWriter writes to a stream that the display shares. While the display is
-// on, it writes whole lines above it and holds the rest back.
+// on, it writes whole lines above it and holds the rest back. During a prompt it
+// holds everything back.
 type displayWriter struct {
 	display *display
 	out     io.Writer
@@ -251,19 +297,19 @@ func (w *displayWriter) Write(p []byte) (int, error) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 
-	if d.lists == 0 || d.paused > 0 {
+	if d.lists == 0 && d.paused == 0 {
 		return w.put(p)
 	}
 
-	w.held = append(w.held, p...)
+	end := bytes.LastIndexByte(p, '\n') + 1
+	if end == 0 || d.paused > 0 {
+		w.held = append(w.held, p...)
 
-	end := bytes.LastIndexByte(w.held, '\n') + 1
-	if end == 0 {
 		return len(p), nil
 	}
 
-	lines := w.held[:end]
-	w.held = bytes.Clone(w.held[end:])
+	lines := append(w.held, p[:end]...) //nolint:gocritic // held is replaced below
+	w.held = bytes.Clone(p[end:])
 	visible := d.drawn > 0
 
 	d.clear()
@@ -279,6 +325,14 @@ func (w *displayWriter) Write(p []byte) (int, error) {
 	}
 
 	return len(p), nil
+}
+
+// direct writes without waiting for a prompt to end.
+func (w *displayWriter) direct(text string) {
+	w.display.mu.Lock()
+	defer w.display.mu.Unlock()
+
+	_, _ = w.put([]byte(text))
 }
 
 func (w *displayWriter) put(p []byte) (int, error) {

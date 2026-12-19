@@ -189,3 +189,102 @@ func TestLongTextWhileLive(t *testing.T) {
 		wantScreen(t, out, testHeight, append(want, "demo: boom")...)
 	})
 }
+
+func TestOutputDuringAPromptWaits(t *testing.T) {
+	t.Parallel()
+
+	for name, tt := range map[string]struct {
+		typed string // nothing means that the run is cancelled
+		live  bool
+		want  []string
+	}{
+		"answered":   {"yes", true, []string{"Name: yes", "b downloaded", "par"}},
+		"cancelled":  {"", true, []string{"Name: ", "b downloaded", "par"}},
+		"no display": {"yes", false, []string{"Name: yes", "b downloaded", "par"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			synctest.Test(t, func(t *testing.T) {
+				keyboard, typing := io.Pipe()
+				defer typing.Close()
+
+				_, out := liveRunWith(t, rowUI{}, func(ctx context.Context, io *sealeye.IO, out *recorder) error {
+					ctx, cancel := context.WithCancel(ctx)
+					defer cancel()
+
+					ask := func(ctx context.Context, _ *sealeye.Task) error {
+						go func() {
+							time.Sleep(time.Second)
+							io.Status("b downloaded")
+							fmt.Fprint(io.Err, "par")
+
+							// Another display that ends must not release the text early.
+							_ = io.Do(ctx, "other", func(context.Context, *sealeye.Task) error { return nil })
+
+							time.Sleep(time.Second)
+							wantScreen(t, out, testHeight, "Name: ")
+
+							if tt.typed == "" {
+								cancel()
+
+								return
+							}
+
+							_, _ = out.Write([]byte(tt.typed + "\n"))
+							_, _ = typing.Write([]byte(tt.typed + "\n"))
+						}()
+
+						_, _ = io.Ask(ctx, "Name", "", "")
+
+						return nil
+					}
+
+					if tt.live {
+						return io.Do(ctx, "Load", ask)
+					}
+
+					return ask(ctx, nil)
+				}, func(inv *sealeye.Invocation) { inv.Stdin = keyboard })
+				wantScreen(t, out, testHeight, tt.want...)
+			})
+		})
+	}
+}
+
+func TestUnfinishedLineComesBeforeAQuestion(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		_, out := liveRunWith(t, rowUI{}, func(ctx context.Context, io *sealeye.IO, _ *recorder) error {
+			return io.Do(ctx, "Load", func(ctx context.Context, _ *sealeye.Task) error {
+				fmt.Fprint(io.Err, "First: ")
+				_, err := io.Ask(ctx, "Name", "", "")
+
+				return err
+			})
+		}, func(inv *sealeye.Invocation) { inv.Stdin = strings.NewReader("yes\n") })
+		wantScreen(t, out, testHeight, "First: Name: ")
+	})
+}
+
+func TestLongLineIsHeldQuickly(t *testing.T) {
+	t.Parallel()
+
+	const writes = 10_000
+
+	piece := strings.Repeat("x", 100)
+	began := time.Now()
+
+	liveRun(t, rowUI{}, func(ctx context.Context, io *sealeye.IO, _ *recorder) error {
+		return io.Do(ctx, "Load", func(context.Context, *sealeye.Task) error {
+			for range writes {
+				fmt.Fprint(io.Err, piece)
+			}
+
+			return nil
+		})
+	})
+
+	if took := time.Since(began); took > time.Second { // a few ms, unless each write rescans the line
+		t.Errorf("took %v", took)
+	}
+}

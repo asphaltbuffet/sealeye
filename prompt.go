@@ -45,7 +45,7 @@ func (s *IO) Secret(ctx context.Context, question, flag string) (string, error) 
 
 		defer func() {
 			show()
-			fmt.Fprintln(s.Err) // the newline that was typed wasn't shown
+			s.show("\n") // the newline that was typed wasn't shown
 			s.session.display.resume(false)
 		}()
 	}
@@ -98,7 +98,7 @@ func (s *IO) prompt(
 	}
 
 	s.session.display.pause()
-	fmt.Fprint(s.Err, prompt)
+	s.show(prompt)
 
 	text, err := read(ctx)
 	s.session.display.resume(err == nil)
@@ -108,6 +108,15 @@ func (s *IO) prompt(
 	}
 
 	return text, err
+}
+
+// show writes part of a prompt, for which other output has to wait.
+func (s *IO) show(text string) {
+	if w, ok := s.Err.(*displayWriter); ok {
+		w.direct(text)
+	} else {
+		fmt.Fprint(s.Err, text)
+	}
 }
 
 func (s *IO) readLine(ctx context.Context) (string, error) {

@@ -197,7 +197,7 @@ func TestSizeIsReadEachTime(t *testing.T) {
 			}
 		})
 
-		if !slices.Equal(widths, []int{80, 40, 80}) {
+		if !slices.Equal(widths, []int{78, 38, 78}) {
 			t.Errorf("got %v", widths)
 		}
 	})

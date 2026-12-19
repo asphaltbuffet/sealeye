@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"strings"
 	"time"
 
 	"github.com/asphaltbuffet/sealeye"
@@ -62,6 +63,13 @@ func main() {
 		}),
 		command("load-until-cancelled", func(ctx context.Context, io *sealeye.IO) (string, error) {
 			return "", io.Do(ctx, "Loading", func(ctx context.Context, _ *sealeye.Task) error {
+				<-ctx.Done()
+
+				return ctx.Err()
+			})
+		}),
+		command("load-long-label", func(ctx context.Context, io *sealeye.IO) (string, error) {
+			return "", io.Do(ctx, strings.Repeat("long ", 30), func(ctx context.Context, _ *sealeye.Task) error {
 				<-ctx.Done()
 
 				return ctx.Err()

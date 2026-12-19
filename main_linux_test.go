@@ -18,7 +18,7 @@ func onPty(t *testing.T, env, command string) (*exec.Cmd, *recorder, *os.File) {
 
 	user, terminal := openTerminal(t)
 
-	size := &unix.Winsize{Row: testHeight, Col: 60}
+	size := &unix.Winsize{Row: testHeight, Col: testWidth}
 	if err := unix.IoctlSetWinsize(int(terminal.Fd()), unix.TIOCSWINSZ, size); err != nil {
 		t.Fatal(err)
 	}
@@ -96,7 +96,7 @@ func TestProgressOnARealTerminal(t *testing.T) {
 			finish(t, cmd, out, 0, "result")
 
 			got := out.String()
-			if !strings.Contains(got, "\x1b[J") || strings.Contains(got, "\x1b[36m") != coloured {
+			if !strings.Contains(got, "\x1b[K") || strings.Contains(got, "\x1b[36m") != coloured {
 				t.Errorf("got %q", got)
 			}
 		})
@@ -157,4 +157,20 @@ func TestSecretDuringProgress(t *testing.T) {
 	if strings.Contains(out.String(), "s3cret") {
 		t.Errorf("the secret was shown: %q", out.String())
 	}
+}
+
+// A terminal shows ^C where the cursor is, which must not push a full row up.
+func TestInterruptKeyOnAFullRow(t *testing.T) {
+	t.Parallel()
+
+	cmd, out, user := onPty(t, "", "load-long-label")
+	waitFor(t, out, "⠙")
+
+	if _, err := user.WriteString("\x03"); err != nil {
+		t.Fatal(err)
+	}
+
+	waitFor(t, out, "^C")
+	interrupt(t, cmd) // the test's terminal doesn't control the program
+	finish(t, cmd, out, 130)
 }

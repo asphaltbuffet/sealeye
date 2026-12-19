@@ -114,6 +114,7 @@ func TestOddTotals(t *testing.T) {
 		"unknown":          {5, 0, "⠋ x  1.2s"},
 		"negative total":   {5, -1, "⠋ x  1.2s"},
 		"negative current": {-5, 10, "⠋ x  ░░░░░░░░░░░░░░░░░░░░   0%  1.2s"},
+		"exactly 29%":      {29, 100, "⠋ x  █████░░░░░░░░░░░░░░░  29%  1.2s"},
 		"huge":             {1 << 61, 1 << 62, "⠋ x  ██████████░░░░░░░░░░  50%  1.2s"},
 	} {
 		frame := sealeye.Frame{Width: 80, Rows: []sealeye.Row{counted("x", tt.current, tt.total)}}

@@ -47,7 +47,9 @@ func (r *recorder) String() string {
 var escape = regexp.MustCompile(`^\x1b\[([0-9;]*)([A-Za-z])`)
 
 // screen returns what a terminal shows after output, including lines that
-// scrolled off the top. It knows only the codes that a display may use.
+// scrolled off the top. It is testWidth columns wide and knows only the codes that
+// a display may use. Erasing the rest of the screen (J) isn't one of them: tmux
+// copies the screen to its history when that happens in the top left corner.
 func screen(t *testing.T, output string, height int) []string {
 	t.Helper()
 
@@ -63,11 +65,12 @@ func screen(t *testing.T, output string, height int) []string {
 			case "A":
 				n, _ := strconv.Atoi(code[1])
 				row = max(row-max(n, 1), len(lines)-height, 0) // the cursor can't leave the screen
-			case "J":
-				lines = lines[:row+1]
+			case "K":
 				lines[row] = lines[row][:min(col, len(lines[row]))]
 			default:
-				t.Fatalf("unexpected code %q", code[0])
+				t.Errorf("unexpected code %q", code[0])
+
+				return nil
 			}
 
 			continue
@@ -85,8 +88,17 @@ func screen(t *testing.T, output string, height int) []string {
 				lines = append(lines, nil)
 			}
 		case r < ' ':
-			t.Fatalf("unexpected character %q", r)
+			t.Errorf("unexpected character %q", r)
+
+			return nil
 		default:
+			if col == testWidth { // a full line wraps when the next character comes
+				row, col = row+1, 0
+				if row == len(lines) {
+					lines = append(lines, nil)
+				}
+			}
+
 			for len(lines[row]) <= col {
 				lines[row] = append(lines[row], ' ')
 			}
@@ -140,7 +152,10 @@ func (u rowUI) Frame(f sealeye.Frame) string {
 
 func (rowUI) Style(_ sealeye.Role, text string) string { return text }
 
-const testHeight = 10
+const (
+	testHeight = 10
+	testWidth  = 60
+)
 
 // liveRun runs a handler whose stdout and stderr are the same terminal.
 func liveRun(
@@ -163,7 +178,7 @@ func liveRunWith(
 
 	inv := onTerminal(args("do"))
 	inv.Stdout, inv.Stderr = out, out
-	inv.Size = func() (int, int) { return 80, testHeight }
+	inv.Size = func() (int, int) { return testWidth, testHeight }
 	change(&inv)
 
 	return app.Invoke(t.Context(), inv), out
