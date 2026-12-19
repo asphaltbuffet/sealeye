@@ -8,11 +8,10 @@ A Go library for building command-line tools whose commands are easy to test.
   as JSON.
 - **Short tests.** Run any command line in memory, with no captured globals and no setup.
 - **Built in:** `--help`, `--version`, `--quiet`, `--json`, `--plain`, config files,
-  environment variables, prompts, progress bars, suggestions for typing mistakes and
-  sensible exit codes.
+  environment variables, prompts, progress bars, shell completion, a manual page,
+  suggestions for typing mistakes and sensible exit codes.
 
-> **Status:** early. The API will change before 1.0. Shell completion and man pages aren't
-> written yet.
+> **Status:** early. The API will change before 1.0.
 
 ![A survey of four sites: two run at a time, with a bar or a spinner for each](docs/images/survey.gif)
 
@@ -194,7 +193,7 @@ Programs that don't import it don't link Viper.
 
 `Min`, `Max`, `Range`, `OneOf`, `NotEmpty` and your own `Check(func(T) error)` go last when you declare a flag
 or argument. `Each(...)` applies rules to every value of a repeated flag, and
-`IfSet(...)` to an optional one held in a pointer. These are the flags of `harbor list`:
+`IfSet(...)` to an optional one held in a pointer. These are some of the flags of `harbor list`:
 
 <!-- harbor: list.go -->
 ```go
@@ -204,6 +203,34 @@ b.Flag(&in.Species, "species", "s", "only this species", sealeye.OneOf(allSpecie
 	Config("list.species")
 b.Flag(&in.Sites, "site", "", "only this site; can be repeated", sealeye.Each(sealeye.OneOf(allSites()...)))
 b.Flag(&in.Min, "min", "m", "only sightings of at least this many seals", sealeye.Min(1))
+```
+
+## Shell completion
+
+Every app has a `completion` command, which prints a script for bash, zsh or fish:
+
+```sh
+source <(harbor completion zsh)
+```
+
+`harbor completion --help` says where to put that. Tab then offers commands, flags and the values
+of `OneOf`. For values that are only known at run time, add `Suggest`:
+
+<!-- harbor: list.go -->
+```go
+b.Flag(&in.Date, "date", "", "only this day").
+	Suggest(func(context.Context, *sealeye.IO) ([]string, error) { return daysAt(in.Sites), nil })
+```
+
+`in` holds what is on the line so far, so after `--site sandbar` only the days with a sighting there are
+offered. Pressing Tab never opens the config file, unless a `Suggest` function asks for it with `io.Source()`.
+File names are offered only for flags and arguments marked with `.Files()`.
+
+In a test, `sealeyetest.Complete` presses Tab:
+
+```go
+got := sealeyetest.Complete(t, newHarbor(), "list --site sandbar --date ")
+// got.Values is 2026-05-02 and 2026-05-03
 ```
 
 ## Progress
@@ -387,6 +414,18 @@ go build -ldflags "-X github.com/asphaltbuffet/sealeye/version.Version=1.2.3"
 ```
 
 `Commit` and `Date` can be set the same way.
+
+## Manual page
+
+The `man` command prints one page about the program and all its commands. It isn't listed in help, because it
+is meant for whoever packages the program:
+
+```sh
+harbor man > harbor.1
+```
+
+To rename or remove `completion`, `man` or a built-in flag, start from `sealeye.DefaultBuiltins()` and set
+`App.Builtins`.
 
 ## Development
 

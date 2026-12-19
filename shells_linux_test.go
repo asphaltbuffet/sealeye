@@ -12,22 +12,6 @@ import (
 	"golang.org/x/sys/unix"
 )
 
-// needs returns the path of a program from the dev shell.
-func needs(t *testing.T, name string) string {
-	t.Helper()
-
-	path, err := exec.LookPath(name)
-	if err != nil {
-		if os.Getenv("CI") != "" {
-			t.Fatalf("%s is missing from the dev shell", name)
-		}
-
-		t.Skipf("%s isn't installed", name)
-	}
-
-	return path
-}
-
 // completeDir returns a new home folder with the program in bin, two files to
 // complete, and the script for a shell.
 func completeDir(t *testing.T, shell string) (string, string) {

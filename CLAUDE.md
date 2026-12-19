@@ -24,6 +24,7 @@ to it.
 - `mise run fmt`: format Go and Nix
 - `go test . -run Help -update`: accept changed help pages in `testdata/help`
 - `go test ./examples/harbor -run Help -update`: the same for the example
+- `go test . -run ManPage -update`: accept a changed manual page in `testdata/man`
 - `mise run gifs`: record `docs/images` again, after a change to how things look
 
 The README quotes `examples/harbor`, and a test there compares them: code after `<!-- harbor: FILE.go -->`,
@@ -52,6 +53,8 @@ output after `<!-- harbor -->`. Judge and document looks with it.
 | `source.go`, `resolve.go` | environment and config; filling and validating the input |
 | `invoke.go`, `output.go`, `errors.go` | running a command, printing results and errors |
 | `help.go`, `suggest.go` | help pages, "did you mean" |
+| `complete.go`, `shells.go`, `scripts/` | what could come next on a line; answering bash, zsh and fish |
+| `builtin.go`, `man.go` | the `completion` and `man` commands, the manual page |
 | `text.go` | styles and tables in results |
 | `io.go`, `prompt.go`, `main.go` | what handlers get, prompts, the real process |
 | `ui.go`, `progress.go`, `display.go` | how things look, tasks, drawing on the terminal |

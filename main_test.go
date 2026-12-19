@@ -219,3 +219,19 @@ func TestOnlyMainTouchesTheProcess(t *testing.T) {
 		})
 	}
 }
+
+// needs returns the path of a program from the dev shell.
+func needs(t *testing.T, name string) string {
+	t.Helper()
+
+	path, err := exec.LookPath(name)
+	if err != nil {
+		if os.Getenv("CI") != "" {
+			t.Fatalf("%s is missing from the dev shell", name)
+		}
+
+		t.Skipf("%s isn't installed", name)
+	}
+
+	return path
+}
