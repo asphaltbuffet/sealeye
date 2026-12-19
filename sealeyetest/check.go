@@ -15,8 +15,9 @@ import (
 )
 
 // Check fails the test for every mistake in the app's definition: name clashes,
-// missing help text, examples that don't parse and help that can't be shown. It
-// never runs a command or opens a config file.
+// missing help text, examples that don't parse, and help, completion scripts and a
+// manual page that can't be shown. It never runs the app's commands, calls a
+// Suggest function or opens a config file.
 func Check(t testing.TB, newApp func() *sealeye.App) {
 	t.Helper()
 
@@ -32,6 +33,30 @@ func Check(t testing.TB, newApp func() *sealeye.App) {
 
 	for _, page := range app.Pages() {
 		checkPage(t, app, page)
+	}
+
+	names := builtinNames(app)
+
+	if names.Completion != "" {
+		for _, shell := range []string{"bash", "zsh", "fish"} {
+			checkOutput(t, app, names.Completion, shell)
+		}
+	}
+
+	if names.Man != "" {
+		checkOutput(t, app, names.Man)
+	}
+}
+
+// checkOutput runs a built-in command, which must print something.
+func checkOutput(t testing.TB, app *sealeye.App, args ...string) {
+	t.Helper()
+
+	var out Output
+
+	outcome := app.Invoke(t.Context(), newSettings(nil).invocation(t, false, args, &out))
+	if outcome.Code != 0 || out.Stdout.Len() == 0 {
+		t.Errorf("%s %s: exit code %d: %v", app.Name, strings.Join(args, " "), outcome.Code, outcome.Err)
 	}
 }
 
@@ -61,4 +86,12 @@ func checkPage(t testing.TB, app *sealeye.App, page sealeye.HelpData) {
 			t.Errorf("%s: example %q: %v", page.Path, example, err)
 		}
 	}
+}
+
+func builtinNames(app *sealeye.App) sealeye.Builtins {
+	if app.Builtins != nil {
+		return *app.Builtins
+	}
+
+	return sealeye.DefaultBuiltins()
 }
