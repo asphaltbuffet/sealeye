@@ -28,8 +28,10 @@ only place that pins tools: don't name a tool's version anywhere else.
 - `go test . -run ManPage -update`: accept a changed manual page in `testdata/man`
 - `just gifs`: record `docs/images` again, after a change to how things look
 
-The README quotes `examples/harbor`, and a test there compares them: code after `<!-- harbor: FILE.go -->`,
-output after `<!-- harbor -->`. Judge and document looks with it.
+`README.md` is the short introduction, and the detail belongs in the guides, `docs/*.md`. Both quote
+`examples/harbor`, and a test there compares them: code after `<!-- harbor: FILE.go -->`,
+output after `<!-- harbor -->`. After `<!-- hello -->`, the README quotes `example_test.go`. Another test checks the
+links. Judge and document looks with harbor.
 
 ### Releases
 
