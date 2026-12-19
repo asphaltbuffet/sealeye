@@ -179,6 +179,3 @@ func hasText(t reflect.Type) bool {
 
 	return t.Kind() == reflect.String || t.Implements(writer) || reflect.PointerTo(t).Implements(writer)
 }
-
-// HelpData is the content of one help page.
-type HelpData struct{}

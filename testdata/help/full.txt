@@ -1,0 +1,33 @@
+Do everything.
+
+It takes two lines to say so.
+
+Deprecated: use other
+
+Usage:
+  demo full <dir> [<file>...] [flags]
+
+Aliases:
+  full, f
+
+Examples:
+  demo full a
+  demo full a b
+
+Arguments:
+  <dir>       where to look
+  <file>...
+
+Flags:
+      --count int            how many (default 10)
+      --lang string          language (go, py) (default go)
+      --tag strings          tags (default a,b) [$DEMO_TAG, $TAG]
+      --timeout duration     (required)
+  -v, --verbose              say more
+
+Global Flags:
+  -c, --config-file string   config file
+  -h, --help                 show help
+      --plain                turn off animation and colour
+  -q, --quiet                show less; repeat to show only errors
+      --version              show the version

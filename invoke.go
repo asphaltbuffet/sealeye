@@ -19,6 +19,13 @@ func (a *App) Invoke(ctx context.Context, inv Invocation) Outcome {
 	s.parse()
 
 	streams := s.newIO()
+
+	if s.wantsHelp() {
+		err := s.writeHelp(streams.Out)
+
+		return Outcome{Code: s.report(ctx, streams, err), Err: err}
+	}
+
 	value, err := s.execute(ctx, streams)
 
 	if _, exit := errors.AsType[*exitError](err); err != nil && !exit {

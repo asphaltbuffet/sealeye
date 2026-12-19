@@ -1,0 +1,18 @@
+add an Advent of Code puzzle
+
+Usage:
+  demo add aoc (<url> | <year> <day>) [flags]
+
+Examples:
+  demo add aoc 2015 1 --lang go
+
+Flags:
+  -I, --force-input   overwrite existing input file
+  -l, --lang string   solution language [$DEMO_LANGUAGE]
+
+Global Flags:
+  -h, --help          show help
+  -j, --json          print the result as JSON
+      --plain         turn off animation and colour
+  -q, --quiet         show less; repeat to show only errors
+      --version       show the version
