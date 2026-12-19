@@ -34,10 +34,12 @@ type FlagSpec struct {
 	hidden            bool
 	count             bool
 
-	given  bool     // used on the command line
-	broken bool     // used without the value it needs
-	uses   int      // for a counted flag, times used without a value
-	texts  []string // values from the command line
+	given  bool // used on the command line
+	broken bool // used without the value it needs
+	set    bool // filled from the command line, environment or config
+
+	uses  int      // for a counted flag, times used without a value
+	texts []string // values from the command line
 }
 
 // ArgSpec describes one argument.
@@ -275,10 +277,12 @@ func (q *quietLevel) UnmarshalText(text []byte) error {
 type globals struct {
 	help, version, json, plain bool
 	quiet                      quietLevel
+	configPath                 string
 
 	binder                Binder
 	helpFlag, versionFlag *FlagSpec
 	quietFlag, jsonFlag   *FlagSpec
+	configFlag            *FlagSpec
 }
 
 func (a *App) builtins() Builtins {
@@ -315,6 +319,10 @@ func (a *App) newGlobals() *globals {
 		g.quietFlag = g.binder.Flag(&g.quiet, n.Long, n.Short, "show less; repeat to show only errors")
 		g.quietFlag.count = true
 		env(g.quietFlag, "QUIET")
+	}
+
+	if c := a.Config; c != nil && c.Flag != "" {
+		g.configFlag = g.binder.Flag(&g.configPath, c.Flag, c.Short, c.Help)
 	}
 
 	if n := names.Version; n != (FlagName{}) {

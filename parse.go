@@ -54,8 +54,8 @@ func (p *parser) short(letter string) *FlagSpec {
 
 // lookup finds the flag that a token starts with.
 func (p *parser) lookup(token string) *FlagSpec {
-	if name, ok := strings.CutPrefix(token, "--"); ok {
-		name, _, _ = strings.Cut(name, "=")
+	if text, ok := strings.CutPrefix(token, "--"); ok {
+		name, _, _ := strings.Cut(text, "=")
 
 		return p.long(name)
 	}
@@ -87,8 +87,8 @@ func (p *parser) flag(tokens []string, i int) int {
 	token := tokens[i]
 	i++
 
-	if name, ok := strings.CutPrefix(token, "--"); ok {
-		name, value, hasValue := strings.Cut(name, "=")
+	if text, ok := strings.CutPrefix(token, "--"); ok {
+		name, value, hasValue := strings.Cut(text, "=")
 
 		f := p.long(name)
 		if f == nil {

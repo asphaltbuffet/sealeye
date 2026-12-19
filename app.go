@@ -183,8 +183,5 @@ func hasText(t reflect.Type) bool {
 // IO is a command's connection to the outside world.
 type IO struct{}
 
-// Config describes an app's config file.
-type Config struct{}
-
 // HelpData is the content of one help page.
 type HelpData struct{}

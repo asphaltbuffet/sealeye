@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -18,34 +19,66 @@ type Invocation struct {
 
 	// Whether each stream is a terminal.
 	StdinTTY, StdoutTTY, StderrTTY bool
+
+	// Source, if set, supplies settings instead of the app's config file,
+	// unless the command line chooses a file.
+	Source Source
 }
 
 // Resolve reads a command line and returns the command's input, converted and
 // validated, without running the command. The value's type is the command's In.
 func (a *App) Resolve(_ context.Context, inv Invocation) (any, error) {
 	s := a.newSession(inv)
-	s.route()
+	s.parse()
 
 	return s.resolve()
 }
 
+// parse reads the command line and settles the built-in flags.
+func (s *session) parse() {
+	s.route()
+	s.globalProblems = s.fillFlags(&s.globals.binder)
+}
+
 func (s *session) resolve() (any, error) {
-	problems := s.parser.problems
+	problems := slices.Clone(s.parser.problems)
 
 	if s.call == nil {
 		if len(problems) == 0 {
 			problems = []string{s.path + " needs a command"}
 		}
 
-		return nil, &UsageError{Problems: append(problems, s.fillFlags(&s.globals.binder)...)}
+		return nil, &UsageError{Problems: append(problems, s.globalProblems...)}
 	}
 
 	if !s.parser.unknown {
 		problems = append(problems, s.fillArgs()...)
 	}
 
-	problems = append(problems, s.fillFlags(s.call.binder)...)
-	problems = append(problems, s.fillFlags(&s.globals.binder)...)
+	b := s.call.binder
+	problems = append(problems, s.fillFlags(b)...)
+	problems = append(problems, s.globalProblems...)
+
+	if f := s.globals.configFlag; f != nil && f.given && s.info.noConfig {
+		problems = append(problems, noConfigMessage)
+	}
+
+	// Reading config can't help a command line that is already wrong.
+	readConfig := len(problems) == 0
+	if readConfig {
+		found, err := s.fillFromConfig(b.flags)
+		if err != nil {
+			return nil, err
+		}
+
+		problems = found
+	}
+
+	for _, f := range b.flags {
+		if f.required && !f.set && (readConfig || f.config == "") {
+			problems = append(problems, f.label()+" is required")
+		}
+	}
 
 	if len(problems) > 0 {
 		return nil, &UsageError{Problems: problems}
@@ -126,11 +159,23 @@ func fillForm(f form, args []string) []string {
 	return problems
 }
 
+// fillFlags fills flags from the command line and the environment.
 func (s *session) fillFlags(b *Binder) []string {
 	var problems []string
 
 	for _, f := range b.flags {
-		if problem := s.fillFlag(f); problem != "" {
+		problem := ""
+		f.set = f.given
+
+		switch {
+		case f.broken:
+		case f.given:
+			problem = f.fillGiven()
+		default:
+			problem = s.fillFromEnv(f)
+		}
+
+		if problem != "" {
 			problems = append(problems, problem)
 		}
 	}
@@ -153,23 +198,19 @@ func (s *session) fillFlags(b *Binder) []string {
 	return problems
 }
 
-func (s *session) fillFlag(f *FlagSpec) string {
-	switch {
-	case f.broken:
-		return ""
-	case !f.given && f.required:
-		return f.label() + " is required"
-	case !f.given:
-		return ""
-	}
-
+// fillGiven fills a flag from its uses on the command line.
+func (f *FlagSpec) fillGiven() string {
 	texts := f.texts
+
+	if !isList(f.target.Type()) && len(texts) > 1 {
+		texts = texts[len(texts)-1:] // the last use wins
+	}
 
 	if f.count {
 		total := f.uses
 
 		if len(texts) > 0 {
-			if problem := f.fill(f.label(), texts[len(texts)-1:], ""); problem != "" {
+			if problem := f.fill(f.label(), texts, ""); problem != "" {
 				return problem
 			}
 
@@ -177,8 +218,6 @@ func (s *session) fillFlag(f *FlagSpec) string {
 		}
 
 		texts = []string{strconv.Itoa(total)}
-	} else if !isList(f.target.Type()) {
-		texts = texts[len(texts)-1:]
 	}
 
 	return f.fill(f.label(), texts, "")
