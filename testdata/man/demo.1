@@ -1,0 +1,135 @@
+.TH DEMO 1 "" "demo dev"
+.SH NAME
+demo \- a demonstration
+.SH SYNOPSIS
+\fBdemo\fR <command> [flags]
+.SH DESCRIPTION
+A demonstration.
+.PP
+It shows:
+.nf
+  \- this
+  \- that
+.fi
+.PP
+And more.
+.SH COMMANDS
+.SS demo full
+\fBdemo full\fR <dir> [<file>...] [flags]
+.PP
+Do everything.
+.PP
+It takes two lines to say so.
+.PP
+Deprecated: use other
+.PP
+Aliases: f
+.TP
+\fB<dir>\fR
+where to look
+.TP
+\fB<file>...\fR
+.TP
+\fB\-\-count\fR int
+how many (default 10)
+.TP
+\fB\-\-lang\fR string
+language (go, py) (default go)
+.TP
+\fB\-\-tag\fR strings
+tags (default a,b) [$DEMO_TAG, $TAG]
+.TP
+\fB\-\-timeout\fR duration
+(required)
+.TP
+\fB\-v, \-\-verbose\fR
+say more
+.PP
+Examples:
+.nf
+  demo full a
+  demo full a b
+.fi
+.SS demo add
+\fBdemo add\fR <command> [flags]
+.PP
+add an exercise
+.SS demo add aoc
+\fBdemo add aoc\fR (<url> | <year> <day>) [flags]
+.PP
+add an Advent of Code puzzle
+.TP
+\fB<url>\fR
+.TP
+\fB<year>\fR
+.TP
+\fB<day>\fR
+.TP
+\fB\-I, \-\-force\-input\fR
+overwrite existing input file
+.TP
+\fB\-l, \-\-lang\fR string
+solution language [$DEMO_LANGUAGE]
+.PP
+Examples:
+.nf
+  demo add aoc 2015 1 \-\-lang go
+.fi
+.SS demo completion
+\fBdemo completion\fR <shell> [flags]
+.PP
+Print a script that lets your shell complete demo\(aqs commands, flags and values.
+.PP
+bash, in \(ti/.bashrc:
+.nf
+  source <(demo completion bash)
+.fi
+.PP
+zsh, in \(ti/.zshrc, after compinit:
+.nf
+  source <(demo completion zsh)
+.fi
+.PP
+fish:
+.nf
+  demo completion fish > \(ti/.config/fish/completions/demo.fish
+.fi
+.PP
+Packages can install the same scripts as files. The one for zsh is called _demo.
+.TP
+\fB<shell>\fR
+(bash, zsh, fish)
+.PP
+Examples:
+.nf
+  demo completion bash
+.fi
+.SH GLOBAL OPTIONS
+.TP
+\fB\-c, \-\-config\-file\fR string
+config file
+.TP
+\fB\-h, \-\-help\fR
+show help
+.TP
+\fB\-j, \-\-json\fR
+print the result as JSON
+.TP
+\fB\-\-plain\fR
+turn off animation and colour
+.TP
+\fB\-q, \-\-quiet\fR
+show less; repeat to show only errors
+.TP
+\fB\-\-version\fR
+show the version
+.SH ENVIRONMENT
+.TP
+\fBDEMO_LANGUAGE\fR
+Sets \-\-lang of demo add aoc.
+.TP
+\fBDEMO_TAG\fR
+Sets \-\-tag of demo full.
+.TP
+\fBTAG\fR
+Sets \-\-tag of demo full.

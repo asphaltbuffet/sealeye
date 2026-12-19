@@ -7,6 +7,8 @@ import (
 	"io"
 	"slices"
 	"strings"
+
+	"github.com/asphaltbuffet/sealeye/version"
 )
 
 // builtinNode marks a command that the library adds to an app.
@@ -27,7 +29,26 @@ func (a *App) nodes() []Node {
 		nodes = append(nodes, builtinNode{a.completionCommand(name)})
 	}
 
+	if name := a.builtins().Man; name != "" {
+		nodes = append(nodes, builtinNode{a.manCommand(name)})
+	}
+
 	return nodes
+}
+
+func (a *App) manCommand(name string) Node {
+	return &Command[None, None]{
+		Name:  name,
+		Short: "print the manual page",
+		Long: "Print the manual page of " + a.Name + " and all its commands.\n\n" +
+			"  " + a.Name + " " + name + " > " + a.Name + ".1",
+		Examples: []string{name},
+		Hidden:   true,
+		NoConfig: true,
+		Run: func(_ context.Context, streams *IO, _ None) (None, error) {
+			return None{}, a.writeMan(streams.Out, version.Get())
+		},
+	}
 }
 
 type completionInput struct{ Shell string }

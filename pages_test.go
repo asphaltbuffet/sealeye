@@ -11,7 +11,7 @@ func TestPagesCoversEveryCommand(t *testing.T) {
 	want := []struct {
 		path   string
 		hidden bool
-	}{{"demo", false}, {"demo add", false}, {"demo add aoc", false}, {"demo full", false}, {"demo ghost", true}, {"demo completion", false}}
+	}{{"demo", false}, {"demo add", false}, {"demo add aoc", false}, {"demo full", false}, {"demo ghost", true}, {"demo completion", false}, {"demo man", true}}
 
 	pages := app.Pages()
 	if len(pages) != len(want) {
