@@ -8,3 +8,10 @@
 
 # Design docs and implementation plans
 /docs/superpowers/
+
+# Dev shell and build output
+.direnv/
+bin/
+dist/
+*.out
+*.test
