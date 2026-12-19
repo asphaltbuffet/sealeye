@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"io"
 	"sync"
-	"text/tabwriter"
 
 	"github.com/asphaltbuffet/sealeye"
 )
@@ -29,16 +28,16 @@ type surveyResult struct {
 }
 
 func (r surveyResult) WriteText(w io.Writer) error {
-	const gap = 2
-
-	table := tabwriter.NewWriter(w, 0, 0, gap, ' ', 0)
+	paint := sealeye.Paint(w)
+	table := sealeye.NewTable(w)
 
 	for _, s := range r.Sites {
+		role, mark, text := sealeye.RoleGood, "✓", fmt.Sprintf("%d seals", s.Seals)
 		if s.Error != "" {
-			fmt.Fprintf(table, "%s\t%s\n", s.Site, s.Error)
-		} else {
-			fmt.Fprintf(table, "%s\t%d seals\n", s.Site, s.Seals)
+			role, mark, text = sealeye.RoleError, "✗", s.Error
 		}
+
+		table.Row(paint(role, mark)+" "+s.Site, paint(role, text))
 	}
 
 	return table.Flush()

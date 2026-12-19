@@ -58,11 +58,15 @@ func Run(t testing.TB, app *sealeye.App, line string, opts ...Option) Result {
 	s := newSettings(opts)
 	s.checkConfig(t, app)
 
+	if s.marked {
+		app = withMarks(app)
+	}
+
 	outcome := app.Invoke(t.Context(), s.invocation(t, app.Config != nil, args, &out))
 	s.checkAnswers(t)
 
 	return Result{
-		Stdout: out.Stdout.String(), Stderr: out.Stderr.String(),
+		Stdout: showMarks(out.Stdout.String()), Stderr: out.Stderr.String(),
 		Code: outcome.Code, Value: outcome.Value, Err: outcome.Err,
 	}
 }

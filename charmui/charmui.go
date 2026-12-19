@@ -28,6 +28,7 @@ func New() sealeye.UI {
 			sealeye.RoleMuted:   plain.Faint(true),
 			sealeye.RoleWarning: plain.Foreground(lipgloss.Yellow),
 			sealeye.RoleError:   plain.Foreground(lipgloss.Red),
+			sealeye.RoleGood:    plain.Foreground(lipgloss.Green),
 		},
 		faint:  plain.Faint(true),
 		active: plain.Foreground(lipgloss.Cyan),

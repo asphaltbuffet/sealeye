@@ -20,10 +20,10 @@ func TestSurvey(t *testing.T) {
 		start := time.Now()
 		got := sealeyetest.Run(t, newHarbor(), "survey")
 
-		wantOut := `north-pier  14 seals
-sandbar     25 seals
-kelp-point  31 seals
-fog-rock    too foggy to count
+		wantOut := `✓ north-pier  14 seals
+✓ sandbar     25 seals
+✓ kelp-point  31 seals
+✗ fog-rock    too foggy to count
 `
 		wantErr := `north-pier
 sandbar
@@ -124,4 +124,21 @@ func TestCtrlCStopsTheWork(t *testing.T) {
 			}
 		})
 	}
+}
+
+// Marked shows styles as marks instead of escape codes.
+func TestSurveyColours(t *testing.T) {
+	t.Parallel()
+
+	synctest.Test(t, func(t *testing.T) {
+		got := sealeyetest.Run(t, newHarbor(), "survey", sealeyetest.Marked())
+		for _, want := range []string{
+			"«good:✓» north-pier  «good:14 seals»\n",
+			"«error:✗» fog-rock    «error:too foggy to count»\n",
+		} {
+			if !strings.Contains(got.Stdout, want) {
+				t.Errorf("%q is missing from:\n%s", want, got.Stdout)
+			}
+		}
+	})
 }

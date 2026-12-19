@@ -19,6 +19,7 @@ type settings struct {
 	useConfig bool
 	stdin     string
 	terminal  bool
+	marked    bool
 	answers   map[string]string
 	asked     map[string]bool
 }
@@ -59,6 +60,13 @@ func Terminal() Option {
 	return func(s *settings) { s.terminal = true }
 }
 
+// Marked shows the styles in a result as marks, such as "«good:passed»", so that a
+// test can check them without escape codes. As in the real program, there are none
+// without a UI or with NO_COLOR. It can't be combined with [Terminal].
+func Marked() Option {
+	return func(s *settings) { s.marked = true }
+}
+
 // Answer answers a prompt. question is the text given to Ask, Secret or
 // Confirm; Confirm takes "yes" or "no". Once one answer is given, a question
 // without an answer fails the test, and so does an answer that isn't used.
@@ -83,6 +91,15 @@ func (s *settings) invocation(t testing.TB, hasConfig bool, args []string, out *
 	inv := sealeye.Invocation{
 		Args: args, Env: s.env, Stdin: strings.NewReader(s.stdin), Stdout: &out.Stdout, Stderr: &out.Stderr,
 		StdinTTY: s.terminal, StdoutTTY: s.terminal, StderrTTY: s.terminal,
+	}
+
+	if s.marked {
+		if s.terminal {
+			t.Fatal("Marked and Terminal can't be combined")
+		}
+
+		// Only stdout may have colour, and it has no known width.
+		inv.StdoutTTY, inv.Size = true, func() (int, int) { return 0, 0 }
 	}
 
 	if !s.useConfig && (hasConfig || len(s.config) > 0) {

@@ -292,10 +292,10 @@ sandbar: done (25 seals)
 fog-rock
 fog-rock: failed (too foggy to count)
 kelp-point: done (31 seals)
-north-pier  14 seals
-sandbar     25 seals
-kelp-point  31 seals
-fog-rock    too foggy to count
+✓ north-pier  14 seals
+✓ sandbar     25 seals
+✓ kelp-point  31 seals
+✗ fog-rock    too foggy to count
 harbor: 1 of 4 sites failed
 ```
 
@@ -312,6 +312,38 @@ is done. Meanwhile, print through `io`: whole lines appear above the display and
 pause it, but anything written to `os.Stderr` directly will garble it. A child
 process that is given `io.Err` writes to a pipe, so it may show less than on a terminal. `NO_COLOR` turns off
 colour, also in help and messages.
+
+## Colour in results
+
+`Paint` gives a result's text the look of the app's `UI`, and `NewTable` lines up its columns:
+
+![A table of sightings, with a bold header and coloured site names](docs/images/list.gif)
+
+<!-- harbor: survey.go -->
+```go
+func (r surveyResult) WriteText(w io.Writer) error {
+	paint := sealeye.Paint(w)
+	table := sealeye.NewTable(w)
+
+	for _, s := range r.Sites {
+		role, mark, text := sealeye.RoleGood, "✓", fmt.Sprintf("%d seals", s.Seals)
+		if s.Error != "" {
+			role, mark, text = sealeye.RoleError, "✗", s.Error
+		}
+
+		table.Row(paint(role, mark)+" "+s.Site, paint(role, text))
+	}
+
+	return table.Flush()
+}
+```
+
+The roles are `RoleHeading`, `RoleName`, `RoleMuted`, `RoleWarning`, `RoleError` and `RoleGood`. The text
+stays plain wherever colour isn't allowed, so there is nothing to check. Pass both functions the `w` that
+`WriteText` received: they can't see through a writer that wraps it, and then the text is plain.
+
+`ColorAllowed(w)` is for a result that does its own styling, with Lip Gloss for example. In a test,
+`sealeyetest.Marked()` shows styles as marks, such as `«good:14 seals»`.
 
 ## Exit codes
 

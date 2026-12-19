@@ -52,6 +52,7 @@ output after `<!-- harbor -->`. Judge and document looks with it.
 | `source.go`, `resolve.go` | environment and config; filling and validating the input |
 | `invoke.go`, `output.go`, `errors.go` | running a command, printing results and errors |
 | `help.go`, `suggest.go` | help pages, "did you mean" |
+| `text.go` | styles and tables in results |
 | `io.go`, `prompt.go`, `main.go` | what handlers get, prompts, the real process |
 | `ui.go`, `progress.go`, `display.go` | how things look, tasks, drawing on the terminal |
 | `version/`, `sealeyetest/` | build version, test helpers |

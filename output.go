@@ -49,7 +49,8 @@ func (s *session) writeResult(streams *IO, value any) error {
 		enc.SetIndent("", "  ")
 		err = enc.Encode(value)
 	case streams.Quiet() < maxQuiet:
-		err = writeText(&out, value)
+		stdout := s.inv.StdoutTTY
+		err = writeText(&styledWriter{Writer: &out, color: s.color(stdout), style: s.styler(stdout)}, value)
 	}
 
 	if err == nil && out.Len() > 0 {

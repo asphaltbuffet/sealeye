@@ -84,6 +84,11 @@ func (r *recorder) Errorf(format string, args ...any) {
 	r.messages = append(r.messages, fmt.Sprintf(format, args...))
 }
 
+func (r *recorder) Fatal(args ...any) {
+	r.messages = append(r.messages, fmt.Sprint(args...))
+	runtime.Goexit()
+}
+
 func (r *recorder) Fatalf(format string, args ...any) {
 	r.Errorf(format, args...)
 	runtime.Goexit()

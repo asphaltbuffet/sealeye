@@ -186,6 +186,10 @@ func TestColours(t *testing.T) {
 		t.Errorf("colour changed the text:\n%s", got)
 	}
 
+	if got := ui.Style(sealeye.RoleGood, "fine"); !strings.HasPrefix(got, "\x1b[32m") {
+		t.Errorf("good is %q", got)
+	}
+
 	for _, want := range []string{"\x1b[32m✓", "\x1b[31m✗"} {
 		if !strings.Contains(coloured, want) {
 			t.Errorf("%q is missing from %q", want, coloured)
@@ -196,7 +200,7 @@ func TestColours(t *testing.T) {
 
 	all.WriteString(coloured)
 
-	for role := sealeye.RoleHeading; role <= sealeye.RoleError; role++ {
+	for role := sealeye.RoleHeading; role <= sealeye.RoleGood; role++ {
 		styled := ui.Style(role, "text  here")
 		if ansi.Strip(styled) != "text  here" || styled == "text  here" {
 			t.Errorf("role %d: %q", role, styled)

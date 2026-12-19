@@ -16,13 +16,14 @@ type UI interface {
 // Role is what a piece of text is for.
 type Role int
 
-// The roles that help and messages use.
+// The roles. Help and messages use all but RoleGood; results may use any.
 const (
 	RoleHeading Role = iota // a section title in help
 	RoleName                // a command, argument or flag
 	RoleMuted               // defaults, choices and environment variables
 	RoleWarning             // the start of a warning
 	RoleError               // the start of an error
+	RoleGood                // something that went well
 )
 
 // State is how far a task has come.

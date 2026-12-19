@@ -129,3 +129,15 @@ func TestConfigFile(t *testing.T) {
 		t.Errorf("with a file: got %+v, %v", in, err)
 	}
 }
+
+func TestListColours(t *testing.T) {
+	t.Parallel()
+
+	got := sealeyetest.Run(t, newHarbor(), "list --species ringed", sealeyetest.Marked())
+
+	want := "«heading:DATE»        «heading:SITE»     «heading:SPECIES»  «heading:COUNT»\n" +
+		"«muted:2026-05-03»  «name:sandbar»  ringed   3\n"
+	if got.Stdout != want {
+		t.Errorf("got\n%s\nwant\n%s", got.Stdout, want)
+	}
+}

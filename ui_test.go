@@ -18,7 +18,7 @@ func (markUI) Frame(sealeye.Frame) string { return "" }
 func (markUI) Style(role sealeye.Role, text string) string {
 	names := map[sealeye.Role]string{
 		sealeye.RoleHeading: "heading", sealeye.RoleName: "name", sealeye.RoleMuted: "muted",
-		sealeye.RoleWarning: "warning", sealeye.RoleError: "error",
+		sealeye.RoleWarning: "warning", sealeye.RoleError: "error", sealeye.RoleGood: "good",
 	}
 
 	return "«" + names[role] + ":" + text + "»"

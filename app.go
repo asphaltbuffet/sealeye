@@ -47,7 +47,7 @@ type Node interface {
 
 // Command is something the user can run. In holds its flags and arguments, and
 // Out is its result. Out must be a string, [None] or a type with the method
-// WriteText(io.Writer) error.
+// WriteText(io.Writer) error, which may use [Paint] and [NewTable].
 type Command[In, Out any] struct {
 	Name    string
 	Aliases []string

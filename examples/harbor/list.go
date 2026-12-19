@@ -2,10 +2,9 @@ package main
 
 import (
 	"context"
-	"fmt"
 	"io"
 	"slices"
-	"text/tabwriter"
+	"strconv"
 
 	"github.com/asphaltbuffet/sealeye"
 )
@@ -25,14 +24,13 @@ func (l sightingList) WriteText(w io.Writer) error {
 		return nil
 	}
 
-	const gap = 2
-
-	table := tabwriter.NewWriter(w, 0, 0, gap, ' ', 0)
-
-	fmt.Fprintln(table, "DATE\tSITE\tSPECIES\tCOUNT")
+	paint := sealeye.Paint(w)
+	table := sealeye.NewTable(w, "DATE", "SITE", "SPECIES", "COUNT")
 
 	for _, s := range l.Sightings {
-		fmt.Fprintf(table, "%s\t%s\t%s\t%d\n", s.Date, s.Site, s.Species, s.Count)
+		table.Row(
+			paint(sealeye.RoleMuted, s.Date), paint(sealeye.RoleName, s.Site), s.Species, strconv.Itoa(s.Count),
+		)
 	}
 
 	return table.Flush()
