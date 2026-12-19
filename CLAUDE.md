@@ -13,3 +13,36 @@ The five default labels: `needs-triage`, `needs-info`, `ready-for-agent`, `ready
 ### Domain docs
 
 Single-context: one `GLOSSARY.md` and `docs/adr/` at the repo root. See `docs/agents/domain.md`.
+
+## Development
+
+All tools come from the dev shell in `flake.nix`. Enter it with `direnv` or `nix develop`, or
+prefix a command: `nix develop --command mise run dev`. `mise` only runs tasks; don't add tools
+to it.
+
+- `mise run dev`: lint, then test with the race detector
+- `mise run fmt`: format Go and Nix
+- `go test . -run Help -update`: accept changed help pages in `testdata/help`
+
+## Rules for the code
+
+- No dependency on Cobra, pflag, Kong or Fang. Only `viperconfig` may import Viper.
+- Only `main.go` may use the process's arguments, environment, streams, signals or exit. A
+  test enforces this.
+- A run never writes to an `App`, `Group` or `Command`. Run state lives in `session`.
+- No package-level variables that change, except in `version`.
+- stdout carries a command's result and nothing else.
+- Write the failing test first. Tests use the standard `testing` package and run in parallel.
+
+## Where things are
+
+| File | Holds |
+|---|---|
+| `app.go`, `binder.go`, `check.go` | definitions, declaring inputs, checking definitions |
+| `rules.go`, `value.go` | validation rules, turning text into typed values |
+| `route.go`, `parse.go` | one run's state and finding the command; reading flags |
+| `source.go`, `resolve.go` | environment and config; filling and validating the input |
+| `invoke.go`, `output.go`, `errors.go` | running a command, printing results and errors |
+| `help.go`, `suggest.go` | help pages, "did you mean" |
+| `io.go`, `prompt.go`, `main.go` | what handlers get, prompts, the real process |
+| `version/`, `sealeyetest/`, `viperconfig/` | build version, test helpers, Viper |
