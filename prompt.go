@@ -41,9 +41,12 @@ func (s *IO) Secret(ctx context.Context, question, flag string) (string, error) 
 			return "", fmt.Errorf("hiding input: %w", err)
 		}
 
+		s.session.display.pause()
+
 		defer func() {
 			show()
 			fmt.Fprintln(s.Err) // the newline that was typed wasn't shown
+			s.session.display.resume(false)
 		}()
 	}
 
@@ -94,9 +97,12 @@ func (s *IO) prompt(
 		return "", &UsageError{Problems: []string{problem}}
 	}
 
+	s.session.display.pause()
 	fmt.Fprint(s.Err, prompt)
 
 	text, err := read(ctx)
+	s.session.display.resume(err == nil)
+
 	if errors.Is(err, io.EOF) {
 		return "", fmt.Errorf("input ended before %q was answered", question)
 	}

@@ -1,6 +1,7 @@
 package sealeye
 
 import (
+	"bytes"
 	"fmt"
 	"io"
 	"slices"
@@ -25,12 +26,23 @@ type display struct {
 	session *session
 	out     io.Writer // stderr
 
-	mu    sync.Mutex
-	lists int           // open task lists; the display is on while there are any
-	tasks []*Task       // in the order they were added
-	since time.Time     // when the display was turned on
-	stop  chan struct{} // ends the timer
-	drawn int           // lines of the last picture, 0 if there is none
+	mu      sync.Mutex
+	lists   int           // open task lists; the display is on while there are any
+	tasks   []*Task       // in the order they were added
+	since   time.Time     // when the display was turned on
+	stop    chan struct{} // ends the timer
+	drawn   int           // lines of the last picture, 0 if there is none
+	paused  int           // open prompts; nothing is drawn while there are any
+	midLine bool          // other output left the cursor in the middle of a line
+	writers []*displayWriter
+}
+
+// share returns a writer for a stream that goes to the same terminal.
+func (d *display) share(out io.Writer) io.Writer {
+	w := &displayWriter{display: d, out: out}
+	d.writers = append(d.writers, w)
+
+	return w
 }
 
 // open turns the display on for one more list.
@@ -55,6 +67,7 @@ func (d *display) close(list *TaskList) {
 	if d.lists == 0 {
 		close(d.stop)
 		d.clear()
+		d.release()
 	} else if d.drawn > 0 {
 		d.draw()
 	}
@@ -83,11 +96,42 @@ func (d *display) run(stop <-chan struct{}) {
 	}
 }
 
+// pause makes room for a prompt.
+func (d *display) pause() {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+
+	d.paused++
+	d.clear()
+	d.release()
+}
+
+// resume ends a pause. answered says whether someone typed a line, which leaves
+// the cursor on a new one.
+func (d *display) resume(answered bool) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+
+	d.paused--
+	if answered {
+		d.midLine = false
+	}
+}
+
 // draw replaces the last picture with a new one, in a single write.
 func (d *display) draw() {
+	if d.paused > 0 {
+		return
+	}
+
 	lines := d.picture()
 	text := d.eraser() + strings.Join(lines, "\n")
 	d.drawn = len(lines)
+
+	if d.midLine && len(lines) > 0 {
+		text = "\n" + text
+		d.midLine = false
+	}
 
 	if text != "" {
 		_, _ = io.WriteString(d.out, text) // progress is not worth failing for
@@ -174,15 +218,65 @@ func (s State) urgency() int {
 	return 2 //nolint:mnd // after the other two
 }
 
-// displayWriter writes to a stream that the display shares.
+// displayWriter writes to a stream that the display shares. While the display is
+// on, it writes whole lines above it and holds the rest back.
 type displayWriter struct {
 	display *display
 	out     io.Writer
+	held    []byte
 }
 
 func (w *displayWriter) Write(p []byte) (int, error) {
-	w.display.mu.Lock()
-	defer w.display.mu.Unlock()
+	d := w.display
 
-	return w.out.Write(p)
+	d.mu.Lock()
+	defer d.mu.Unlock()
+
+	if d.lists == 0 || d.paused > 0 {
+		return w.put(p)
+	}
+
+	w.held = append(w.held, p...)
+
+	end := bytes.LastIndexByte(w.held, '\n') + 1
+	if end == 0 {
+		return len(p), nil
+	}
+
+	lines := w.held[:end]
+	w.held = bytes.Clone(w.held[end:])
+	visible := d.drawn > 0
+
+	d.clear()
+
+	_, err := w.put(lines)
+
+	if visible {
+		d.draw()
+	}
+
+	if err != nil {
+		return 0, err
+	}
+
+	return len(p), nil
+}
+
+func (w *displayWriter) put(p []byte) (int, error) {
+	n, err := w.out.Write(p)
+	if n > 0 {
+		w.display.midLine = p[n-1] != '\n'
+	}
+
+	return n, err
+}
+
+// release writes what was held back.
+func (d *display) release() {
+	for _, w := range d.writers {
+		if len(w.held) > 0 {
+			_, _ = w.put(w.held) // a resultWriter below remembers the error
+			w.held = nil
+		}
+	}
 }

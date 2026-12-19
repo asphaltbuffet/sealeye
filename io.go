@@ -46,9 +46,13 @@ func (s *session) newIO() *IO {
 	}
 
 	s.display.out = streams.Err
-	streams.Err = &displayWriter{display: s.display, out: streams.Err}
+	streams.Err = s.display.share(streams.Err)
 	streams.output = &resultWriter{Writer: streams.Out}
 	streams.Out = streams.output
+
+	if s.inv.StdoutTTY {
+		streams.Out = s.display.share(streams.Out)
+	}
 
 	// Prompts read ahead, so a handler must read from the same buffer.
 	streams.lines = bufio.NewReader(streams.In)
