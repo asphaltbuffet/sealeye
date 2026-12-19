@@ -235,6 +235,7 @@ linters:
           - errcheck
           - funlen
           - goconst
+          - gocognit
           - gosec
           - noctx
           - unparam

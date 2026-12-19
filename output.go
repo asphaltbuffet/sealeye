@@ -1,0 +1,180 @@
+package sealeye
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"reflect"
+	"strings"
+)
+
+// Exit codes that the library chooses itself.
+const (
+	codeFailure     = 1
+	codeUsage       = 2
+	codeInterrupted = 130
+)
+
+const noJSONMessage = "this command has no JSON output"
+
+// json reports whether this run prints JSON. The environment variable is
+// ignored for a command that has nothing to print.
+func (s *session) json() bool {
+	return s.globals.json && (!s.info.noResult || s.globals.jsonFlag.given)
+}
+
+// writeResult prints a command's result. Output is built before any of it is
+// written, so a result that fails halfway prints nothing.
+func (s *session) writeResult(streams *IO, value any) error {
+	if _, none := value.(None); none || value == nil {
+		return nil
+	}
+
+	var (
+		out bytes.Buffer
+		err error
+	)
+
+	switch {
+	case s.json():
+		enc := json.NewEncoder(&out)
+		enc.SetEscapeHTML(false)
+		enc.SetIndent("", "  ")
+		err = enc.Encode(value)
+	case streams.Quiet() < maxQuiet:
+		err = writeText(&out, value)
+	}
+
+	if err == nil && out.Len() > 0 {
+		_, err = streams.Out.Write(out.Bytes())
+	}
+
+	if err != nil {
+		return fmt.Errorf("writing output: %w", err)
+	}
+
+	return nil
+}
+
+func writeText(w io.Writer, value any) error {
+	v := reflect.ValueOf(value)
+	if v.Kind() == reflect.Pointer && v.IsNil() {
+		return nil
+	}
+
+	if t, ok := value.(textWriter); ok {
+		return t.WriteText(w)
+	}
+
+	// WriteText may be declared on the pointer type.
+	p := reflect.New(v.Type())
+	p.Elem().Set(v)
+
+	if t, ok := reflect.TypeAssert[textWriter](p); ok {
+		return t.WriteText(w)
+	}
+
+	text := v.String()
+	if text != "" && !strings.HasSuffix(text, "\n") {
+		text += "\n"
+	}
+
+	_, err := io.WriteString(w, text)
+
+	return err
+}
+
+type errorJSON struct {
+	Error errorBody `json:"error"`
+}
+
+type errorBody struct {
+	Code     int      `json:"code"`
+	Message  string   `json:"message"`
+	Problems []string `json:"problems,omitempty"`
+}
+
+// report prints err, if it needs printing, and returns the exit code.
+func (s *session) report(ctx context.Context, streams *IO, err error) int {
+	if err == nil {
+		return 0
+	}
+
+	if exit, ok := errors.AsType[*exitError](err); ok {
+		return exit.code
+	}
+
+	usage, isUsage := errors.AsType[*UsageError](err)
+	coded, isCoded := errors.AsType[*codeError](err)
+
+	body := errorBody{Code: codeFailure, Message: err.Error()}
+
+	switch {
+	case isCoded:
+		body.Code = coded.code
+	case isUsage:
+		body.Code = codeUsage
+	case ctx.Err() != nil && errors.Is(err, context.Canceled):
+		return codeInterrupted
+	}
+
+	if isUsage {
+		body.Problems = usage.Problems
+	}
+
+	switch {
+	case s.json():
+		enc := json.NewEncoder(streams.Err)
+		enc.SetEscapeHTML(false)
+		_ = enc.Encode(errorJSON{Error: body}) // there is nowhere left to report this
+	case isUsage:
+		for _, problem := range usage.Problems {
+			fmt.Fprintf(streams.Err, "%s: %s\n", s.path, problem)
+		}
+
+		fmt.Fprintf(streams.Err, "Usage: %s\n", s.usage())
+
+		if f := s.globals.helpFlag; f != nil {
+			fmt.Fprintf(streams.Err, "Run '%s %s' for more.\n", s.path, f.label())
+		}
+	default:
+		fmt.Fprintf(streams.Err, "%s: %s\n", s.app.Name, body.Message)
+	}
+
+	return body.Code
+}
+
+// usage is the command's usage line.
+func (s *session) usage() string {
+	if s.call == nil {
+		return s.path + " <command> [flags]"
+	}
+
+	var shapes []string
+
+	none := false
+
+	for _, f := range s.call.binder.forms {
+		if len(f) == 0 {
+			none = true
+		} else {
+			shapes = append(shapes, f.usage())
+		}
+	}
+
+	args := strings.Join(shapes, " | ")
+
+	switch {
+	case args == "":
+		return s.path + " [flags]"
+	case none:
+		args = "[" + args + "]"
+	case len(shapes) > 1:
+		args = "(" + args + ")"
+	}
+
+	return s.path + " " + args + " [flags]"
+}

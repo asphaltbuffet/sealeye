@@ -1,0 +1,65 @@
+package sealeye
+
+import (
+	"context"
+	"errors"
+)
+
+// Outcome is how one run ended.
+type Outcome struct {
+	Code  int   // the exit code
+	Value any   // the command's result, or nil if it failed
+	Err   error // the error, if any; it has already been printed
+}
+
+// Invoke runs a command line and writes its result or error. It doesn't touch
+// the process: everything it uses is in inv.
+func (a *App) Invoke(ctx context.Context, inv Invocation) Outcome {
+	s := a.newSession(inv)
+	s.parse()
+
+	streams := s.newIO()
+	value, err := s.execute(ctx, streams)
+
+	if _, exit := errors.AsType[*exitError](err); err != nil && !exit {
+		return Outcome{Code: s.report(ctx, streams, err), Err: err}
+	}
+
+	if writeErr := s.writeResult(streams, value); writeErr != nil {
+		return Outcome{Code: s.report(ctx, streams, writeErr), Value: value, Err: writeErr}
+	}
+
+	return Outcome{Code: s.report(ctx, streams, err), Value: value, Err: err}
+}
+
+// execute resolves the input and runs the command. The value is nil if the
+// command didn't run.
+func (s *session) execute(ctx context.Context, streams *IO) (any, error) {
+	if _, err := s.resolve(); err != nil {
+		return nil, err
+	}
+
+	for _, warning := range s.deprecated {
+		streams.Warn("%s", warning)
+	}
+
+	var value any
+
+	run := func(ctx context.Context) error {
+		var err error
+
+		value, err = s.call.run(ctx, streams)
+
+		return err
+	}
+
+	if s.app.Around != nil {
+		err := s.app.Around(ctx, streams, run)
+
+		return value, err
+	}
+
+	err := run(ctx)
+
+	return value, err
+}

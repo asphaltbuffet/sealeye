@@ -63,6 +63,10 @@ func (s *session) resolve() (any, error) {
 		problems = append(problems, noConfigMessage)
 	}
 
+	if s.globals.json && s.info.noResult && s.json() {
+		problems = append(problems, noJSONMessage)
+	}
+
 	// Reading config can't help a command line that is already wrong.
 	readConfig := len(problems) == 0
 	if readConfig {
