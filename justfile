@@ -29,6 +29,7 @@ lint:
     golangci-lint config verify
     golangci-lint run
     actionlint
+    shellcheck tools/*.sh
     go mod tidy -diff
     alejandra --check --quiet flake.nix
     just --fmt --check

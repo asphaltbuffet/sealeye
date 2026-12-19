@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -46,6 +47,10 @@ func TestManPage(t *testing.T) {
 
 func lintMan(t *testing.T, page string) {
 	t.Helper()
+
+	if runtime.GOOS == "windows" {
+		return // mandoc does not exist there
+	}
 
 	mandoc := exec.CommandContext(t.Context(), needs(t, "mandoc"), "-T", "lint", "-W", "error")
 	mandoc.Stdin = strings.NewReader(page)

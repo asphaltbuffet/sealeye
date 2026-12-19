@@ -18,6 +18,13 @@ esac
 compgen -G '.changes/unreleased/*.yaml' >/dev/null ||
     fail "no fragments in .changes/unreleased; describe the changes with 'changie new'"
 
+# Another version now would leave this one's changes out of every release on GitHub.
+last=$(changie latest)
+if [ "$last" != v0.0.0 ] && [ -z "$(jj tag list "$last" 2>/dev/null)" ]; then
+    fail "$last is prepared but not tagged; run 'just release' first, or 'jj git fetch' if it was" \
+        "released from another computer"
+fi
+
 changie batch "$1"
 changie merge
 

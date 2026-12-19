@@ -27,6 +27,7 @@
             just
             changie
             actionlint
+            shellcheck # actionlint uses it too
             alejandra
             jujutsu
             jjui

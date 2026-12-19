@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -55,6 +56,10 @@ func TestVersionFromLinkerFlags(t *testing.T) {
 	}
 
 	binary := filepath.Join(t.TempDir(), "versionapp")
+	if runtime.GOOS == "windows" {
+		binary += ".exe"
+	}
+
 	flags := "-X github.com/asphaltbuffet/sealeye/version.Version=9.9.9"
 
 	build := exec.CommandContext(t.Context(), "go", "build", "-ldflags", flags, "-o", binary, "./testdata/versionapp")

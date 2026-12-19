@@ -34,9 +34,15 @@ tags=$(gh api "repos/{owner}/{repo}/git/matching-refs/tags/$version" --jq '.[].r
 if grep -qxF "refs/tags/$version" <<<"$tags"; then
     fail "the tag $version already exists on GitHub"
 fi
+if compgen -G '.changes/unreleased/*.yaml' >/dev/null; then
+    ls .changes/unreleased/*.yaml >&2
+    fail "these changes were merged after the notes for $version; add them to .changes/$version.md" \
+        "by hand, delete the fragments, run 'changie merge', and merge the result"
+fi
 
-runs=$(gh api "repos/{owner}/{repo}/commits/$trunk/check-runs?check_name=ci" \
-    --jq '.check_runs[] | .conclusion // .status')
+# The workflow's run exists as soon as CI starts; its "ci" check only appears when the other jobs end.
+runs=$(gh api "repos/{owner}/{repo}/actions/workflows/ci.yml/runs?head_sha=$trunk" \
+    --jq '.workflow_runs[] | .conclusion // .status')
 case $(sort -u <<<"$runs") in
     success) ;;
     "") fail "CI hasn't run on ${trunk:0:12}" ;;
