@@ -59,3 +59,7 @@ gifs: build
     pids=""
     for tape in docs/tapes/*.tape; do vhs --quiet "$tape" & pids="$pids $!"; done
     for pid in $pids; do wait "$pid" || exit 1; done
+
+# Collect the release notes; bump is major, minor or patch
+pre-release bump:
+    tools/pre-release.sh {{ quote(bump) }}
