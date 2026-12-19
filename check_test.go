@@ -55,7 +55,7 @@ func runNone(context.Context, *sealeye.IO, sealeye.None) (sealeye.None, error) {
 }
 
 func appOf(nodes ...sealeye.Node) *sealeye.App {
-	return &sealeye.App{Name: "demo", Commands: nodes}
+	return &sealeye.App{Name: "demo", Config: noFile(), Commands: nodes}
 }
 
 func TestCheckReportsProblems(t *testing.T) {

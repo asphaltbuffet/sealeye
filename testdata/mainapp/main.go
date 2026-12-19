@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"os/exec"
 	"time"
 
 	"github.com/asphaltbuffet/sealeye"
@@ -32,6 +33,16 @@ func main() {
 			<-ctx.Done()
 
 			return "", ctx.Err()
+		}),
+		command("child", func(ctx context.Context, io *sealeye.IO) (string, error) {
+			cmd := exec.CommandContext(ctx, "sleep", "20")
+			if err := cmd.Start(); err != nil {
+				return "", err
+			}
+
+			fmt.Fprintln(io.Out, "ready")
+
+			return "", cmd.Wait()
 		}),
 		command("ignore", func(ctx context.Context, io *sealeye.IO) (string, error) {
 			fmt.Fprintln(io.Out, "ready")

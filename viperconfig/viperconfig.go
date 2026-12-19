@@ -15,17 +15,21 @@ import (
 	"github.com/asphaltbuffet/sealeye"
 )
 
+// Setup loads the file at path into v. path is empty if the flag wasn't used;
+// Setup then decides where to look, and whether it's an error to find nothing.
+// getenv reads the run's environment; use it instead of [os.Getenv], so that tests
+// stay isolated.
+type Setup func(v *viper.Viper, path string, getenv func(name string) (string, bool)) error
+
 // New returns a config whose file is chosen with the named flag. setup loads
-// the file into a new Viper for each run that needs it. path is empty if the
-// flag wasn't used; setup then decides where to look, and whether it's an error
-// to find nothing.
-func New(flag, short string, setup func(v *viper.Viper, path string) error) *sealeye.Config {
+// the file into a new Viper for each run that needs it.
+func New(flag, short string, setup Setup) *sealeye.Config {
 	return &sealeye.Config{
 		Flag: flag, Short: short, Help: "config file",
-		Open: func(path string, _ func(string) (string, bool)) (sealeye.Source, error) {
+		Open: func(path string, getenv func(string) (string, bool)) (sealeye.Source, error) {
 			v := viper.New()
 
-			if err := setup(v, path); err != nil {
+			if err := setup(v, path, getenv); err != nil {
 				if file := v.ConfigFileUsed(); file != "" && !strings.Contains(err.Error(), file) {
 					return nil, fmt.Errorf("%s: %w", file, err)
 				}

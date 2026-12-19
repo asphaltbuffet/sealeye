@@ -44,7 +44,12 @@ func (a *App) Invoke(ctx context.Context, inv Invocation) Outcome {
 		return Outcome{Code: s.report(ctx, streams, err), Err: err}
 	}
 
-	if writeErr := s.writeResult(streams, value); writeErr != nil {
+	writeErr := s.writeResult(streams, value)
+	if writeErr == nil {
+		writeErr = streams.output.failure()
+	}
+
+	if writeErr != nil {
 		return Outcome{Code: s.report(ctx, streams, writeErr), Value: value, Err: writeErr}
 	}
 

@@ -105,6 +105,15 @@ func (s *settings) invocation(t testing.TB, hasConfig bool, args []string, out *
 	return inv
 }
 
+// checkConfig rejects settings that the real program could never read.
+func (s *settings) checkConfig(t testing.TB, app *sealeye.App) {
+	t.Helper()
+
+	if app.Config == nil && len(s.config) > 0 {
+		t.Fatalf("Config sets %q, but the app has no config", slices.Sorted(maps.Keys(s.config)))
+	}
+}
+
 func (s *settings) checkAnswers(t testing.TB) {
 	t.Helper()
 

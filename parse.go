@@ -135,7 +135,7 @@ func (p *parser) use(f *FlagSpec, value string, hasValue bool, tokens []string, 
 		f.uses++
 	case f.isBool():
 		f.texts = append(f.texts, "true")
-	case i >= len(tokens) || tokens[i] == "--" || p.isFlag(tokens[i]) && p.lookup(tokens[i]) != nil:
+	case i >= len(tokens) || tokens[i] == "--" || p.names(tokens[i]):
 		p.problems = append(p.problems, f.label()+" needs a value")
 		f.broken = true
 	default:
@@ -174,4 +174,32 @@ func (p *parser) unknownFlag(label string) {
 	}
 
 	p.problems = append(p.problems, problem)
+}
+
+// names reports whether all of a token is made of flags that exist. The token
+// -hello is a value, not -h followed by a mistake.
+func (p *parser) names(token string) bool {
+	if !p.isFlag(token) {
+		return false
+	}
+
+	if strings.HasPrefix(token, "--") {
+		return p.lookup(token) != nil
+	}
+
+	for letters := token[1:]; letters != ""; {
+		_, size := utf8.DecodeRuneInString(letters)
+
+		f := p.short(letters[:size])
+		if f == nil {
+			return false
+		}
+
+		letters = letters[size:]
+		if !f.isBool() && !f.count || strings.HasPrefix(letters, "=") {
+			return true // the rest is the flag's value
+		}
+	}
+
+	return true
 }

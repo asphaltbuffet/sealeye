@@ -28,7 +28,10 @@ func Parse[In any](t testing.TB, app *sealeye.App, line string, opts ...Option) 
 		t.Fatalf("%q: %v", line, err)
 	}
 
-	value, err := app.Resolve(t.Context(), newSettings(opts).invocation(t, app.Config != nil, args, new(Output)))
+	s := newSettings(opts)
+	s.checkConfig(t, app)
+
+	value, err := app.Resolve(t.Context(), s.invocation(t, app.Config != nil, args, new(Output)))
 	if err != nil {
 		return zero, err
 	}
@@ -53,6 +56,8 @@ func Run(t testing.TB, app *sealeye.App, line string, opts ...Option) Result {
 	var out Output
 
 	s := newSettings(opts)
+	s.checkConfig(t, app)
+
 	outcome := app.Invoke(t.Context(), s.invocation(t, app.Config != nil, args, &out))
 	s.checkAnswers(t)
 

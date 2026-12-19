@@ -2,6 +2,7 @@ package sealeye
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -9,6 +10,7 @@ import (
 	"io"
 	"reflect"
 	"strings"
+	"sync"
 
 	"github.com/asphaltbuffet/sealeye/version"
 )
@@ -119,7 +121,9 @@ func (s *session) report(ctx context.Context, streams *IO, err error) int {
 		body.Code = coded.code
 	case isUsage:
 		body.Code = codeUsage
-	case ctx.Err() != nil && errors.Is(err, context.Canceled):
+	case errors.Is(ctx.Err(), context.Canceled):
+		// Whatever failed, it failed because the run was interrupted. A killed
+		// child process, for one, does not report a cancelled context.
 		return codeInterrupted
 	}
 
@@ -204,4 +208,35 @@ func (s *session) writeVersion(w io.Writer) error {
 	}
 
 	return nil
+}
+
+// resultWriter remembers a failed write, so that a handler that ignores the
+// error can't make the program report success.
+type resultWriter struct {
+	io.Writer
+
+	mu  sync.Mutex
+	err error
+}
+
+func (w *resultWriter) Write(p []byte) (int, error) {
+	n, err := w.Writer.Write(p)
+	if err != nil {
+		w.mu.Lock()
+		w.err = cmp.Or(w.err, err)
+		w.mu.Unlock()
+	}
+
+	return n, err
+}
+
+func (w *resultWriter) failure() error {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+
+	if w.err == nil {
+		return nil
+	}
+
+	return fmt.Errorf("writing output: %w", w.err)
 }

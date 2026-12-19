@@ -59,6 +59,7 @@ func newTestApp() *sealeye.App {
 		Name:      "demo",
 		Short:     "a demonstration",
 		EnvPrefix: "DEMO",
+		Config:    noFile(),
 		Commands: []sealeye.Node{
 			&sealeye.Group{Name: "add", Short: "add an exercise", Commands: []sealeye.Node{newAoC()}},
 		},
@@ -67,7 +68,7 @@ func newTestApp() *sealeye.App {
 
 // oneCommand returns an app whose only command is "demo do" with the given input.
 func oneCommand[In any](input func(*sealeye.Binder, *In)) *sealeye.App {
-	return &sealeye.App{Name: "demo", EnvPrefix: "DEMO", Commands: []sealeye.Node{doCommand(input)}}
+	return &sealeye.App{Name: "demo", EnvPrefix: "DEMO", Config: noFile(), Commands: []sealeye.Node{doCommand(input)}}
 }
 
 func doCommand[In any](input func(*sealeye.Binder, *In)) *sealeye.Command[In, string] {
@@ -77,4 +78,11 @@ func doCommand[In any](input func(*sealeye.Binder, *In)) *sealeye.Command[In, st
 		Input: input,
 		Run:   func(context.Context, *sealeye.IO, In) (string, error) { return "done", nil },
 	}
+}
+
+// noFile is the config of an app whose file doesn't exist.
+func noFile() *sealeye.Config {
+	return &sealeye.Config{Open: func(string, func(string) (string, bool)) (sealeye.Source, error) {
+		return mapSource{}, nil
+	}}
 }

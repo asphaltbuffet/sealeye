@@ -22,6 +22,7 @@ type IO struct {
 
 	session *session
 	lines   *bufio.Reader // In, for prompts
+	output  *resultWriter // Out, unless the handler replaces it
 }
 
 // NewIO returns an IO for calling a handler directly. Args is ignored.
@@ -43,6 +44,9 @@ func (s *session) newIO() *IO {
 	if streams.Err == nil {
 		streams.Err = io.Discard
 	}
+
+	streams.output = &resultWriter{Writer: streams.Out}
+	streams.Out = streams.output
 
 	// Prompts read ahead, so a handler must read from the same buffer.
 	streams.lines = bufio.NewReader(streams.In)

@@ -31,18 +31,26 @@ type input struct {
 func newApp(use func(*sealeye.IO) error) *sealeye.App {
 	return &sealeye.App{
 		Name: "demo",
-		Config: viperconfig.New("config-file", "c", func(v *viper.Viper, path string) error {
-			v.SetDefault("level", "low")
-			v.SetDefault("pause", time.Minute)
+		Config: viperconfig.New(
+			"config-file",
+			"c",
+			func(v *viper.Viper, path string, getenv func(string) (string, bool)) error {
+				if home, ok := getenv("DEMO_HOME"); ok {
+					v.SetDefault("language", home)
+				}
 
-			if path == "" {
-				return nil
-			}
+				v.SetDefault("level", "low")
+				v.SetDefault("pause", time.Minute)
 
-			v.SetConfigFile(path)
+				if path == "" {
+					return nil
+				}
 
-			return v.ReadInConfig()
-		}),
+				v.SetConfigFile(path)
+
+				return v.ReadInConfig()
+			},
+		),
 		Root: &sealeye.Command[input, sealeye.None]{
 			Input: func(b *sealeye.Binder, in *input) {
 				b.Flag(&in.Language, "lang", "", "").Config("language")
@@ -182,5 +190,14 @@ func TestFromWithoutConfig(t *testing.T) {
 
 	if _, err := viperconfig.From(sealeye.NewIO(sealeye.Invocation{})); err == nil {
 		t.Error("want an error")
+	}
+}
+
+func TestSetupSeesTheRunsEnvironment(t *testing.T) {
+	t.Parallel()
+
+	got, err := sealeyetest.Parse[input](t, newApp(nil), "", sealeyetest.UseConfig(), sealeyetest.Env("DEMO_HOME", "x"))
+	if err != nil || got.Language != "x" {
+		t.Errorf("got %+v, %v", got, err)
 	}
 }

@@ -130,7 +130,7 @@ func TestMainInterrupted(t *testing.T) {
 		t.Skip("Windows has no SIGINT to send")
 	}
 
-	for _, name := range []string{"wait", "ignore"} {
+	for _, name := range []string{"wait", "child", "ignore"} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 

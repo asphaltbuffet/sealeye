@@ -126,8 +126,25 @@ func Arg[T any](p *T, name string, rules ...Rule[T]) ArgSpec {
 }
 
 // Args describes an argument that takes one or more values. It must come last.
-func Args[T any](p *[]T, name string, rules ...Rule[[]T]) ArgSpec {
-	return ArgSpec{field: newField(p, rules), name: name, list: true}
+// The rules check each value.
+func Args[T any](p *[]T, name string, rules ...Rule[T]) ArgSpec {
+	each := Check(func(values []T) error {
+		for i, v := range values {
+			for _, rule := range rules {
+				if err := rule.check(v); err != nil {
+					return &valueError{text: formatValue(reflect.ValueOf(values).Index(i)), err: err}
+				}
+			}
+		}
+
+		return nil
+	})
+
+	for _, rule := range rules {
+		each.choices = append(each.choices, rule.choices...)
+	}
+
+	return ArgSpec{field: newField(p, []Rule[[]T]{each}), name: name, list: true}
 }
 
 // Optional lets the argument be left out.

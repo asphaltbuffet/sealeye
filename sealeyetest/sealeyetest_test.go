@@ -379,3 +379,15 @@ func TestCheckRendersHelp(t *testing.T) {
 	wantFailure(t, record(t, func(t testing.TB) { sealeyetest.Check(t, func() *sealeye.App { return app }) }),
 		"demo add", "template is broken")
 }
+
+func TestConfigNeedsAnAppWithConfig(t *testing.T) {
+	t.Parallel()
+
+	app := askApp()
+
+	wantFailure(t, record(t, func(t testing.TB) { sealeyetest.Run(t, app, "", sealeyetest.Config("language", "py")) }),
+		"language", "no config")
+	wantFailure(t, record(t, func(t testing.TB) {
+		_, _ = sealeyetest.Parse[sealeye.None](t, app, "", sealeyetest.Config("language", "py"))
+	}), "language", "no config")
+}

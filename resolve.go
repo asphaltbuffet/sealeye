@@ -238,7 +238,9 @@ func (f field) fill(label string, texts []string, origin string) string {
 	err := setValue(f.target, texts)
 	if err == nil {
 		err = f.check()
-	} else if v, ok := errors.AsType[*valueError](err); ok {
+	}
+
+	if v, ok := errors.AsType[*valueError](err); ok {
 		text = v.text
 	}
 

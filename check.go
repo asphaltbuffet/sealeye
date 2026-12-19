@@ -14,7 +14,7 @@ func (a *App) Check() []error {
 		return []error{errors.New("app has no name")}
 	}
 
-	c := &checker{globals: &a.newGlobals().binder}
+	c := &checker{globals: &a.newGlobals().binder, hasConfig: a.Config != nil}
 	c.flags(a.Name, c.globals.flags, nil)
 
 	if a.builtins().Help.Long != "" {
@@ -41,8 +41,9 @@ func (a *App) Check() []error {
 const helpCommand = "help"
 
 type checker struct {
-	globals *Binder
-	errs    []error
+	globals   *Binder
+	hasConfig bool
+	errs      []error
 }
 
 func (c *checker) addf(path, format string, args ...any) {
@@ -85,6 +86,12 @@ func (c *checker) command(path string, info nodeInfo) {
 	b := info.bind().binder
 	c.flags(path, b.flags, c.globals.flags)
 	c.forms(path, b.forms)
+
+	for _, f := range b.flags {
+		if f.config != "" && !c.hasConfig {
+			c.addf(path, "flag %s reads config key %q but the app has no config", f.label(), f.config)
+		}
+	}
 
 	for _, names := range b.exclusive {
 		for _, name := range names {

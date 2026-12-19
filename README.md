@@ -128,9 +128,10 @@ environment variable counts as unset.
 The `viperconfig` package reads config files with [Viper](https://github.com/spf13/viper):
 
 ```go
-Config: viperconfig.New("config-file", "c", func(v *viper.Viper, path string) error {
+Config: viperconfig.New("config-file", "c", func(v *viper.Viper, path string, getenv func(string) (string, bool)) error {
 	if path == "" {
-		path = "hello.toml"
+		home, _ := getenv("HOME")
+		path = filepath.Join(home, ".hello.toml")
 	}
 	v.SetConfigFile(path)
 	return v.ReadInConfig()

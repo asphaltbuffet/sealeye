@@ -34,7 +34,20 @@ func (s *IO) Ask(ctx context.Context, question, def, flag string) (string, error
 
 // Secret asks for a line of text without showing it on the terminal.
 func (s *IO) Secret(ctx context.Context, question, flag string) (string, error) {
-	return s.prompt(ctx, question, question+": ", flag, s.readSecret)
+	file, ok := s.session.inv.Stdin.(*os.File)
+	if ok && s.session.inv.Answer == nil && s.Interactive() && term.IsTerminal(int(file.Fd())) {
+		show, err := hideInput(int(file.Fd()))
+		if err != nil {
+			return "", fmt.Errorf("hiding input: %w", err)
+		}
+
+		defer func() {
+			show()
+			fmt.Fprintln(s.Err) // the newline that was typed wasn't shown
+		}()
+	}
+
+	return s.prompt(ctx, question, question+": ", flag, s.readLine)
 }
 
 // Confirm asks a yes or no question. An empty line means no. Any other answer
@@ -100,33 +113,6 @@ func (s *IO) readLine(ctx context.Context) (string, error) {
 
 		return strings.TrimRight(line, "\r\n"), err
 	})
-}
-
-func (s *IO) readSecret(ctx context.Context) (string, error) {
-	file, ok := s.session.inv.Stdin.(*os.File)
-	if !ok || !term.IsTerminal(int(file.Fd())) || s.lines.Buffered() > 0 {
-		return s.readLine(ctx)
-	}
-
-	fd := int(file.Fd())
-
-	state, err := term.GetState(fd)
-	if err != nil {
-		return "", fmt.Errorf("reading the terminal: %w", err)
-	}
-
-	text, err := await(ctx, func() (string, error) {
-		b, readErr := term.ReadPassword(fd)
-
-		return string(b), readErr
-	})
-	if ctx.Err() != nil {
-		_ = term.Restore(fd, state) // the read is still waiting with echo turned off
-	}
-
-	fmt.Fprintln(s.Err) // the user's own newline wasn't shown
-
-	return text, err
 }
 
 // await runs a blocking read, but gives up when ctx is cancelled. The read then
