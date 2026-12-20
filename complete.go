@@ -93,8 +93,8 @@ func (s *session) canNameCommand() bool {
 		!slices.ContainsFunc(s.call.binder.flags, func(f *FlagSpec) bool { return f.given })
 }
 
-func (s *session) commandNames(nodes []Node) []candidate {
-	var current []Node
+func (s *session) commandNames(nodes Commands) []candidate {
+	var current Commands
 
 	for _, node := range nodes {
 		if node.describe().deprecated == "" {

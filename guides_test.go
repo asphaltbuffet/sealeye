@@ -11,45 +11,57 @@ import (
 	"github.com/asphaltbuffet/sealeye"
 )
 
-// The README shows the program in example_test.go. A Go block after the comment
-// "hello" must appear in that file, and a console block after it must be what
-// the program prints.
-func TestReadmeShowsTheExample(t *testing.T) {
+// The README and the guide for Cobra users show the programs in example_test.go.
+// A Go block after the comment "hello" must appear in that file, and a console
+// block after it must be what the program prints. After "hello struct" it is the
+// program whose result is a struct.
+func TestGuidesShowTheExample(t *testing.T) {
 	t.Parallel()
 
 	source := readText(t, "example_test.go")
-	block := regexp.MustCompile("(?s)<!-- hello -->\n```(\\w+)\n(.*?)```")
-	seen := map[string]int{}
+	block := regexp.MustCompile("(?s)<!-- (hello|hello struct) -->\n```(\\w+)\n(.*?)```")
+	apps := map[string]func() *sealeye.App{"hello": newHello, "hello struct": newHelloStruct}
 
-	for _, found := range block.FindAllStringSubmatch(readText(t, "README.md"), -1) {
-		language, text := found[1], found[2]
-		seen[language]++
+	for page, languages := range map[string][]string{
+		"README.md":     {"go", "console"},
+		"docs/cobra.md": {"go"},
+	} {
+		seen := map[string]bool{}
 
-		if language == "go" {
-			if !strings.Contains(source, text) {
-				t.Errorf("example_test.go doesn't contain:\n%s", text)
+		for _, found := range block.FindAllStringSubmatch(readText(t, page), -1) {
+			newApp, language, text := apps[found[1]], found[2], found[3]
+			seen[language] = true
+
+			if language == "console" {
+				checkConsole(t, page, newApp(), text)
+			} else if !strings.Contains(source, text) {
+				t.Errorf("%s: example_test.go doesn't contain:\n%s", page, text)
 			}
-
-			continue
 		}
 
-		for _, part := range strings.Split("\n"+text, "\n$ hello ")[1:] {
-			line, want, _ := strings.Cut(part, "\n")
-
-			var got bytes.Buffer
-
-			newHello().Invoke(t.Context(), sealeye.Invocation{
-				Args: strings.Fields(line), Stdout: &got, Stderr: &got,
-			})
-
-			if strings.TrimSpace(got.String()) != strings.TrimSpace(want) {
-				t.Errorf("hello %s prints:\n%s\nthe README says:\n%s", line, got.String(), want)
+		for _, language := range languages {
+			if !seen[language] {
+				t.Errorf("%s has no %s block from the example", page, language)
 			}
 		}
 	}
+}
 
-	if seen["go"] == 0 || seen["console"] == 0 {
-		t.Errorf("found only the blocks %v", seen)
+func checkConsole(t *testing.T, page string, app *sealeye.App, text string) {
+	t.Helper()
+
+	for _, part := range strings.Split("\n"+text, "\n$ hello ")[1:] {
+		line, want, _ := strings.Cut(part, "\n")
+
+		var got bytes.Buffer
+
+		app.Invoke(t.Context(), sealeye.Invocation{
+			Args: strings.Fields(line), Stdout: &got, Stderr: &got,
+		})
+
+		if strings.TrimSpace(got.String()) != strings.TrimSpace(want) {
+			t.Errorf("%s: hello %s prints:\n%s\nthe page says:\n%s", page, line, got.String(), want)
+		}
 	}
 }
 

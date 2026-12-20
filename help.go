@@ -348,7 +348,7 @@ func (s *session) builtinFlags() []*FlagSpec {
 	return flags
 }
 
-func commandEntries(nodes []Node) []HelpEntry {
+func commandEntries(nodes Commands) []HelpEntry {
 	var entries []HelpEntry
 
 	for _, node := range nodes {
@@ -415,7 +415,7 @@ func (a *App) Pages() []HelpData {
 	return append([]HelpData{s.helpData()}, a.pagesUnder(a.Name, a.nodes(), false)...)
 }
 
-func (a *App) pagesUnder(path string, nodes []Node, hidden bool) []HelpData {
+func (a *App) pagesUnder(path string, nodes Commands, hidden bool) []HelpData {
 	var pages []HelpData
 
 	for _, node := range nodes {

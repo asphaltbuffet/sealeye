@@ -1,0 +1,3 @@
+kind: Changed
+body: '**Breaking:** `sealeye.Node` is now `sealeye.CommandOrGroup`. Lists of commands can use `sealeye.Commands`'
+time: 2026-12-20T12:00:01Z

@@ -30,7 +30,8 @@ only place that pins tools: don't name a tool's version anywhere else.
 
 `README.md` is the short introduction, and the detail belongs in the guides, `docs/*.md`. Both quote
 `examples/harbor`, and a test there compares them: code after `<!-- harbor: FILE.go -->`,
-output after `<!-- harbor -->`. After `<!-- hello -->`, the README quotes `example_test.go`. Another test checks the
+output after `<!-- harbor -->`. After `<!-- hello -->` or `<!-- hello struct -->`, the README and `docs/cobra.md` quote
+`example_test.go`. Another test checks the
 links. Judge and document looks with harbor.
 
 ### Releases

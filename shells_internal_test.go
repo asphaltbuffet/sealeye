@@ -65,7 +65,7 @@ func siteApp() *App {
 		Around: func(context.Context, *IO, func(context.Context) error) error {
 			panic("Around was called")
 		},
-		Commands: []Node{&Command[siteInput, string]{
+		Commands: Commands{&Command[siteInput, string]{
 			Name: "do",
 			Input: func(b *Binder, in *siteInput) {
 				b.Flag(&in.Site, "site", "", "where: the place").Suggest(

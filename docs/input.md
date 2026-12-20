@@ -1,7 +1,7 @@
 # Input
 
-A command's `Input` function says which flags and arguments fill the fields of a struct. Sealeye converts
-and checks the values before `Run` gets that struct.
+A command's `Input` function says which flags and arguments fill the fields of a struct, the input. Sealeye converts
+and checks the values, then passes the filled struct to `Run`. Each run gets a new one.
 
 - [Flags and arguments](#flags-and-arguments)
 - [Rules for values](#rules-for-values)

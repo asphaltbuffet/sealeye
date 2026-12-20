@@ -60,15 +60,15 @@ func newTestApp() *sealeye.App {
 		Short:     "a demonstration",
 		EnvPrefix: "DEMO",
 		Config:    noFile(),
-		Commands: []sealeye.Node{
-			&sealeye.Group{Name: "add", Short: "add an exercise", Commands: []sealeye.Node{newAoC()}},
+		Commands: sealeye.Commands{
+			&sealeye.Group{Name: "add", Short: "add an exercise", Commands: sealeye.Commands{newAoC()}},
 		},
 	}
 }
 
 // oneCommand returns an app whose only command is "demo do" with the given input.
 func oneCommand[In any](input func(*sealeye.Binder, *In)) *sealeye.App {
-	return &sealeye.App{Name: "demo", EnvPrefix: "DEMO", Config: noFile(), Commands: []sealeye.Node{doCommand(input)}}
+	return &sealeye.App{Name: "demo", EnvPrefix: "DEMO", Config: noFile(), Commands: sealeye.Commands{doCommand(input)}}
 }
 
 func doCommand[In any](input func(*sealeye.Binder, *In)) *sealeye.Command[In, string] {

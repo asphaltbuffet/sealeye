@@ -47,10 +47,10 @@ func (p *program) command() *sealeye.Command[addInput, added] {
 	}
 }
 
-func (p *program) app(commands ...sealeye.Node) *sealeye.App {
+func (p *program) app(commands ...sealeye.CommandOrGroup) *sealeye.App {
 	return &sealeye.App{
 		Name: "demo", Short: "a demonstration", EnvPrefix: "DEMO",
-		Commands: append([]sealeye.Node{p.command()}, commands...),
+		Commands: append(sealeye.Commands{p.command()}, commands...),
 		Config: &sealeye.Config{
 			Flag: "config-file", Short: "c", Help: "config file",
 			Open: func(string, func(string) (string, bool)) (sealeye.Source, error) {
@@ -319,7 +319,7 @@ func TestCheck(t *testing.T) {
 
 	sealeyetest.Check(t, func() *sealeye.App { return p.app() })
 
-	changed := func(change func(*sealeye.Command[addInput, added])) sealeye.Node {
+	changed := func(change func(*sealeye.Command[addInput, added])) sealeye.CommandOrGroup {
 		cmd := p.command()
 		cmd.Name = "other"
 		change(cmd)

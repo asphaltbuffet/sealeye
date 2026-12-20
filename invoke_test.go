@@ -53,7 +53,7 @@ func (r ran) want(t *testing.T, code int, stdout, stderr string) {
 
 // handlerApp returns an app whose only command is "demo do", run by fn.
 func handlerApp[Out any](fn func(context.Context, *sealeye.IO) (Out, error)) *sealeye.App {
-	return &sealeye.App{Name: "demo", EnvPrefix: "DEMO", Commands: []sealeye.Node{
+	return &sealeye.App{Name: "demo", EnvPrefix: "DEMO", Commands: sealeye.Commands{
 		&sealeye.Command[sealeye.None, Out]{Name: "do", Run: func(
 			ctx context.Context, io *sealeye.IO, _ sealeye.None,
 		) (Out, error) {
@@ -143,7 +143,7 @@ Run 'demo add aoc --help' for more.
 	cmd.Run = func(context.Context, *sealeye.IO, aocInput) (addResult, error) {
 		return addResult{}, sealeye.Usagef("<day> 26 must be between 1 and 25")
 	}
-	app := appOf(&sealeye.Group{Name: "add", Commands: []sealeye.Node{cmd}})
+	app := appOf(&sealeye.Group{Name: "add", Commands: sealeye.Commands{cmd}})
 	invoke(t, app, args("add aoc u")).want(t, 2, "", want)
 }
 

@@ -164,7 +164,7 @@ func TestRouting(t *testing.T) {
 		}
 	}
 
-	app := &sealeye.App{Name: "demo", Root: one("root"), Commands: []sealeye.Node{one("sync", "s")}}
+	app := &sealeye.App{Name: "demo", Root: one("root"), Commands: sealeye.Commands{one("sync", "s")}}
 
 	tests := map[string][]string{
 		"":          {"root"},

@@ -12,17 +12,17 @@ import (
 )
 
 // builtinNode marks a command that the library adds to an app.
-type builtinNode struct{ Node }
+type builtinNode struct{ CommandOrGroup }
 
 func (n builtinNode) describe() nodeInfo {
-	info := n.Node.describe()
+	info := n.CommandOrGroup.describe()
 	info.builtin = true
 
 	return info
 }
 
 // nodes returns the app's commands and then the built-in ones.
-func (a *App) nodes() []Node {
+func (a *App) nodes() Commands {
 	nodes := slices.Clone(a.Commands)
 
 	if name := a.builtins().Completion; name != "" {
@@ -36,7 +36,7 @@ func (a *App) nodes() []Node {
 	return nodes
 }
 
-func (a *App) manCommand(name string) Node {
+func (a *App) manCommand(name string) CommandOrGroup {
 	return &Command[None, None]{
 		Name:  name,
 		Short: "print the manual page",
@@ -53,7 +53,7 @@ func (a *App) manCommand(name string) Node {
 
 type completionInput struct{ Shell string }
 
-func (a *App) completionCommand(name string) Node {
+func (a *App) completionCommand(name string) CommandOrGroup {
 	line := a.Name + " " + name
 
 	return &Command[completionInput, None]{
