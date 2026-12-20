@@ -32,7 +32,7 @@ func (a *App) Check() []error {
 	return c.errs
 }
 
-// Words that are commands although no Node has them. completeCommand is for the
+// Words that are commands although no app declares them. completeCommand is for the
 // scripts that the completion command prints.
 const (
 	helpCommand     = "help"
@@ -49,7 +49,7 @@ func (c *checker) addf(path, format string, args ...any) {
 	c.errs = append(c.errs, fmt.Errorf(path+": "+format, args...))
 }
 
-func (c *checker) children(path string, nodes []Node) {
+func (c *checker) children(path string, nodes Commands) {
 	owners := map[string]string{}
 
 	for _, node := range nodes {

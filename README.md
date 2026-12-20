@@ -23,60 +23,40 @@ go get github.com/asphaltbuffet/sealeye
 
 ## A complete command
 
-A command declares its input, its result and the function that turns one into the other:
+A command has an input and a result. `Command[greetInput, string]` takes a `greetInput` and returns a string:
 
 <!-- hello -->
 ```go
+// greetInput holds the arguments that greet needs. Each run gets a new one.
 type greetInput struct {
 	Name  string
 	Times int
 }
 
-type greeting struct {
-	Lines []string `json:"lines"`
-}
-
-func (g greeting) WriteText(w io.Writer) error {
-	for _, line := range g.Lines {
-		if _, err := fmt.Fprintln(w, line); err != nil {
-			return err
-		}
-	}
-
-	return nil
-}
-
-func newGreet() *sealeye.Command[greetInput, greeting] {
-	return &sealeye.Command[greetInput, greeting]{
-		Name:     "greet",
-		Short:    "greet someone",
-		Examples: []string{"greet Ada --times 2"},
+func newGreet() *sealeye.Command[greetInput, string] {
+	return &sealeye.Command[greetInput, string]{
+		Name:  "greet",
+		Short: "greet someone",
+		// Input says which argument or flag fills each field.
 		Input: func(b *sealeye.Binder, in *greetInput) {
-			in.Times = 1
+			in.Times = 1 // the default
 			b.Form(sealeye.Arg(&in.Name, "name", sealeye.NotEmpty()))
-			b.Flag(&in.Times, "times", "n", "how many times", sealeye.Range(1, 10)).Env("HELLO_TIMES")
+			b.Flag(&in.Times, "times", "n", "how many times", sealeye.Range(1, 10))
 		},
+		// Run gets the filled input and returns the result. Sealeye prints it.
 		Run: greet,
 	}
 }
 
-func greet(_ context.Context, io *sealeye.IO, in greetInput) (greeting, error) {
-	io.Status("greeting %s", in.Name)
-
-	var g greeting
-	for range in.Times {
-		g.Lines = append(g.Lines, "Hello, "+in.Name+"!")
-	}
-
-	return g, nil
+func greet(_ context.Context, _ *sealeye.IO, in greetInput) (string, error) {
+	return strings.Repeat("Hello, "+in.Name+"!\n", in.Times), nil
 }
 
 func newHello() *sealeye.App {
 	return &sealeye.App{
-		Name:      "hello",
-		Short:     "a friendly program",
-		EnvPrefix: "HELLO",
-		Commands:  []sealeye.Node{newGreet()},
+		Name:     "hello",
+		Short:    "a friendly program",
+		Commands: sealeye.Commands{newGreet()},
 	}
 }
 ```
@@ -90,7 +70,6 @@ func main() { sealeye.Main(newHello()) }
 <!-- hello -->
 ```console
 $ hello greet Ada --times 2
-greeting Ada
 Hello, Ada!
 Hello, Ada!
 
@@ -100,7 +79,55 @@ Usage: hello greet <name> [flags]
 Run 'hello greet --help' for more.
 ```
 
-`greeting Ada` goes to stderr, which keeps it out of a pipe.
+If you know Cobra, [Coming from Cobra](docs/cobra.md) shows this command in both libraries.
+
+## When to return a struct
+
+Every command with a result accepts `--json`. A string gives a script only one piece of text:
+
+<!-- hello -->
+```console
+$ hello greet Ada --times 2 --json
+"Hello, Ada!\nHello, Ada!\n"
+```
+
+When a script needs the parts, return a struct. `WriteText` says how it looks as text:
+
+<!-- hello struct -->
+```go
+type greeting struct {
+	Lines []string `json:"lines"`
+}
+
+// WriteText prints the result when the user doesn't ask for JSON.
+func (g greeting) WriteText(w io.Writer) error {
+	_, err := fmt.Fprintln(w, strings.Join(g.Lines, "\n"))
+
+	return err
+}
+
+func greetLines(_ context.Context, _ *sealeye.IO, in greetInput) (greeting, error) {
+	return greeting{Lines: slices.Repeat([]string{"Hello, " + in.Name + "!"}, in.Times)}, nil
+}
+```
+
+The command becomes a `Command[greetInput, greeting]` with `Run: greetLines`. Its text stays the same, and `--json`
+now prints the parts:
+
+<!-- hello struct -->
+```console
+$ hello greet Ada --times 2
+Hello, Ada!
+Hello, Ada!
+
+$ hello greet Ada --times 2 --json
+{
+  "lines": [
+    "Hello, Ada!",
+    "Hello, Ada!"
+  ]
+}
+```
 
 ## Testing it
 
@@ -121,6 +148,7 @@ func TestGreet(t *testing.T) {
 
 | Guide | What it covers |
 |---|---|
+| [Coming from Cobra](docs/cobra.md) | the same command in both libraries, and what moved where |
 | [Input](docs/input.md) | flags, arguments, rules, environment variables, config files |
 | [Output](docs/output.md) | text and JSON results, colour, tables, errors, exit codes |
 | [Progress](docs/progress.md) | spinners, bars, and tasks that run in parallel |

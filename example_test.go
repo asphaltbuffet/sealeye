@@ -5,61 +5,69 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"slices"
+	"strings"
 
 	"github.com/asphaltbuffet/sealeye"
 )
 
+// greetInput holds the arguments that greet needs. Each run gets a new one.
 type greetInput struct {
 	Name  string
 	Times int
+}
+
+func newGreet() *sealeye.Command[greetInput, string] {
+	return &sealeye.Command[greetInput, string]{
+		Name:  "greet",
+		Short: "greet someone",
+		// Input says which argument or flag fills each field.
+		Input: func(b *sealeye.Binder, in *greetInput) {
+			in.Times = 1 // the default
+			b.Form(sealeye.Arg(&in.Name, "name", sealeye.NotEmpty()))
+			b.Flag(&in.Times, "times", "n", "how many times", sealeye.Range(1, 10))
+		},
+		// Run gets the filled input and returns the result. Sealeye prints it.
+		Run: greet,
+	}
+}
+
+func greet(_ context.Context, _ *sealeye.IO, in greetInput) (string, error) {
+	return strings.Repeat("Hello, "+in.Name+"!\n", in.Times), nil
+}
+
+func newHello() *sealeye.App {
+	return &sealeye.App{
+		Name:     "hello",
+		Short:    "a friendly program",
+		Commands: sealeye.Commands{newGreet()},
+	}
 }
 
 type greeting struct {
 	Lines []string `json:"lines"`
 }
 
+// WriteText prints the result when the user doesn't ask for JSON.
 func (g greeting) WriteText(w io.Writer) error {
-	for _, line := range g.Lines {
-		if _, err := fmt.Fprintln(w, line); err != nil {
-			return err
-		}
-	}
+	_, err := fmt.Fprintln(w, strings.Join(g.Lines, "\n"))
 
-	return nil
+	return err
 }
 
-func newGreet() *sealeye.Command[greetInput, greeting] {
-	return &sealeye.Command[greetInput, greeting]{
-		Name:     "greet",
-		Short:    "greet someone",
-		Examples: []string{"greet Ada --times 2"},
-		Input: func(b *sealeye.Binder, in *greetInput) {
-			in.Times = 1
-			b.Form(sealeye.Arg(&in.Name, "name", sealeye.NotEmpty()))
-			b.Flag(&in.Times, "times", "n", "how many times", sealeye.Range(1, 10)).Env("HELLO_TIMES")
+func greetLines(_ context.Context, _ *sealeye.IO, in greetInput) (greeting, error) {
+	return greeting{Lines: slices.Repeat([]string{"Hello, " + in.Name + "!"}, in.Times)}, nil
+}
+
+// newHelloStruct is newHello after its result became a struct.
+func newHelloStruct() *sealeye.App {
+	text := newGreet()
+
+	return &sealeye.App{Name: "hello", Short: "a friendly program", Commands: sealeye.Commands{
+		&sealeye.Command[greetInput, greeting]{
+			Name: text.Name, Short: text.Short, Input: text.Input, Run: greetLines,
 		},
-		Run: greet,
-	}
-}
-
-func greet(_ context.Context, io *sealeye.IO, in greetInput) (greeting, error) {
-	io.Status("greeting %s", in.Name)
-
-	var g greeting
-	for range in.Times {
-		g.Lines = append(g.Lines, "Hello, "+in.Name+"!")
-	}
-
-	return g, nil
-}
-
-func newHello() *sealeye.App {
-	return &sealeye.App{
-		Name:      "hello",
-		Short:     "a friendly program",
-		EnvPrefix: "HELLO",
-		Commands:  []sealeye.Node{newGreet()},
-	}
+	}}
 }
 
 // A program calls Main(newHello()). This runs the same app without a process.
@@ -75,7 +83,7 @@ func Example() {
 }
 
 func ExampleIO_Tasks() {
-	app := &sealeye.App{Name: "hello", Commands: []sealeye.Node{
+	app := &sealeye.App{Name: "hello", Commands: sealeye.Commands{
 		&sealeye.Command[sealeye.None, sealeye.None]{
 			Name: "work",
 			Run: func(ctx context.Context, io *sealeye.IO, _ sealeye.None) (sealeye.None, error) {

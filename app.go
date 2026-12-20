@@ -19,10 +19,10 @@ type App struct {
 	// prefix DEMO they are DEMO_QUIET, DEMO_JSON and DEMO_PLAIN.
 	EnvPrefix string
 
-	Commands []Node
+	Commands Commands
 
 	// Root, if set, is the command that runs when no subcommand is named.
-	Root Node
+	Root CommandOrGroup
 
 	// Config describes the app's config file. Nil means there isn't one.
 	Config *Config
@@ -41,13 +41,17 @@ type App struct {
 	Help func(w io.Writer, data HelpData) error
 }
 
-// Node is a [Command] or a [Group].
-type Node interface {
+// Commands lists what an [App] or a [Group] offers.
+type Commands []CommandOrGroup
+
+// CommandOrGroup is a [Command] or a [Group].
+type CommandOrGroup interface {
 	describe() nodeInfo
 }
 
-// Command is something the user can run. In holds its flags and arguments, and
-// Out is its result. Out must be a string, [None] or a type with the method
+// Command is something the user can run. In is its input, a struct that its flags
+// and arguments fill. Out is its result, which Run returns and the library prints.
+// Out must be a string, [None] or a type with the method
 // WriteText(io.Writer) error, which may use [Paint] and [NewTable].
 type Command[In, Out any] struct {
 	Name    string
@@ -62,7 +66,7 @@ type Command[In, Out any] struct {
 	Deprecated string // if set, running the command warns with this text
 	NoConfig   bool   // never read the config file for this command
 
-	// Input declares the command's flags and arguments. The value a field has
+	// Input says which flags and arguments fill each field of in. The value a field has
 	// when it is declared is its default. Input runs often and must do nothing else.
 	Input func(b *Binder, in *In)
 
@@ -70,7 +74,7 @@ type Command[In, Out any] struct {
 	// rules. It may also change the input.
 	Validate func(in *In) error
 
-	// Run does the work.
+	// Run does the work. It gets the filled input and returns the result.
 	Run func(ctx context.Context, io *IO, in In) (Out, error)
 }
 
@@ -82,7 +86,7 @@ type Group struct {
 	Long       string
 	Hidden     bool
 	Deprecated string
-	Commands   []Node
+	Commands   Commands
 }
 
 // None is the input of a command without flags or arguments, and the result of
@@ -124,7 +128,7 @@ type nodeInfo struct {
 	deprecated        string
 	noConfig          bool
 	builtin           bool // added by the library
-	children          []Node
+	children          Commands
 	problems          []string     // mistakes visible without binding
 	noResult          bool         // the result is None
 	bind              func() *call // nil for a group

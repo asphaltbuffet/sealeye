@@ -1,6 +1,7 @@
 # Sealeye guides
 
-Start with the [README](../README.md) for a complete command. After that, these can be read in any order:
+Start with the [README](../README.md) for a complete command. If you know Cobra, read [Coming from Cobra](cobra.md)
+next. After that, these can be read in any order:
 
 1. [Input](input.md): flags, arguments, rules, environment variables and config files
 2. [Output](output.md): results as text or JSON, colour, tables, errors and exit codes

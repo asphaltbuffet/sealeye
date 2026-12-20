@@ -46,7 +46,7 @@ type values struct {
 	Map     map[string]string
 }
 
-func named(name string, aliases ...string) sealeye.Node {
+func named(name string, aliases ...string) sealeye.CommandOrGroup {
 	return &sealeye.Command[sealeye.None, sealeye.None]{Name: name, Aliases: aliases, Run: runNone}
 }
 
@@ -54,7 +54,7 @@ func runNone(context.Context, *sealeye.IO, sealeye.None) (sealeye.None, error) {
 	return sealeye.None{}, nil
 }
 
-func appOf(nodes ...sealeye.Node) *sealeye.App {
+func appOf(nodes ...sealeye.CommandOrGroup) *sealeye.App {
 	return &sealeye.App{Name: "demo", Config: noFile(), Commands: nodes}
 }
 
@@ -157,7 +157,7 @@ func TestCheckReportsProblems(t *testing.T) {
 			"demo: command has no name",
 		},
 		"missing app name": {
-			&sealeye.App{Commands: []sealeye.Node{named("do")}},
+			&sealeye.App{Commands: sealeye.Commands{named("do")}},
 			"app has no name",
 		},
 		"group as root": {
@@ -191,11 +191,11 @@ func TestCheckReportsProblems(t *testing.T) {
 			`demo: "help" names two built-in commands`,
 		},
 		"app name with a space": {
-			&sealeye.App{Name: "x y", Commands: []sealeye.Node{named("do")}},
+			&sealeye.App{Name: "x y", Commands: sealeye.Commands{named("do")}},
 			`app name "x y" can only have letters, digits, ".", "_" and "-", and not start with "-"`,
 		},
 		"clashing built-in flags": {
-			&sealeye.App{Name: "demo", Commands: []sealeye.Node{named("do")}, Builtins: &sealeye.Builtins{
+			&sealeye.App{Name: "demo", Commands: sealeye.Commands{named("do")}, Builtins: &sealeye.Builtins{
 				JSON: sealeye.FlagName{Long: "json", Short: "j"}, Plain: sealeye.FlagName{Long: "json"},
 			}},
 			"demo: flag --json is declared twice",
@@ -232,7 +232,7 @@ func TestCheckAcceptsOrdinaryVariations(t *testing.T) {
 		"renamed built-in": {
 			Name:     "demo",
 			Builtins: &sealeye.Builtins{Help: sealeye.FlagName{Long: "help"}},
-			Commands: []sealeye.Node{doCommand(func(b *sealeye.Binder, in *values) {
+			Commands: sealeye.Commands{doCommand(func(b *sealeye.Binder, in *values) {
 				b.Flag(&in.A, "json", "j", "")
 			})},
 		},
@@ -273,7 +273,7 @@ func TestCheckNamesNestedCommands(t *testing.T) {
 	t.Parallel()
 
 	app := newTestApp()
-	app.Commands = []sealeye.Node{&sealeye.Group{Name: "add", Commands: []sealeye.Node{
+	app.Commands = sealeye.Commands{&sealeye.Group{Name: "add", Commands: sealeye.Commands{
 		doCommand(func(b *sealeye.Binder, _ *values) { b.Exclusive("x") }),
 	}}}
 

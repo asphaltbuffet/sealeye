@@ -34,7 +34,7 @@ func newCharts() *sealeye.Group {
 	return &sealeye.Group{
 		Name:     "charts",
 		Short:    "work with sea charts",
-		Commands: []sealeye.Node{newFetchCharts()},
+		Commands: sealeye.Commands{newFetchCharts()},
 	}
 }
 

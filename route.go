@@ -159,7 +159,7 @@ func (s *session) enter(path string, info nodeInfo) {
 
 func (s *session) atTop() bool { return s.path == s.app.Name }
 
-func findNode(nodes []Node, name string) (nodeInfo, bool) {
+func findNode(nodes Commands, name string) (nodeInfo, bool) {
 	for _, node := range nodes {
 		if info := node.describe(); name != "" && (info.name == name || slices.Contains(info.aliases, name)) {
 			return info, true
@@ -170,8 +170,8 @@ func findNode(nodes []Node, name string) (nodeInfo, bool) {
 }
 
 // anyAccepts reports whether any command under nodes declares the flag.
-func anyAccepts(nodes []Node, label string) bool {
-	return slices.ContainsFunc(nodes, func(node Node) bool {
+func anyAccepts(nodes Commands, label string) bool {
+	return slices.ContainsFunc(nodes, func(node CommandOrGroup) bool {
 		info := node.describe()
 		if info.bind == nil {
 			return anyAccepts(info.children, label)

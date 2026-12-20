@@ -22,7 +22,7 @@ func (catch) WriteText(w io.Writer) error {
 }
 
 func catchApp(ui sealeye.UI) *sealeye.App {
-	return &sealeye.App{Name: "demo", UI: ui, Commands: []sealeye.Node{&sealeye.Command[sealeye.None, catch]{
+	return &sealeye.App{Name: "demo", UI: ui, Commands: sealeye.Commands{&sealeye.Command[sealeye.None, catch]{
 		Name: "catch", Short: "list the catch",
 		Run: func(_ context.Context, io *sealeye.IO, _ sealeye.None) (catch, error) {
 			io.Warn("slippery")

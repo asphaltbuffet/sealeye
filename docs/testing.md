@@ -17,8 +17,8 @@ These test the `greet` command from the [README](../README.md#a-complete-command
 func TestCLI(t *testing.T) { sealeyetest.Check(t, newHello) }
 
 // What a command line means, without running the command.
-func TestTimesFromEnvironment(t *testing.T) {
-	in, err := sealeyetest.Parse[greetInput](t, newHello(), "greet Ada", sealeyetest.Env("HELLO_TIMES", "3"))
+func TestTimes(t *testing.T) {
+	in, err := sealeyetest.Parse[greetInput](t, newHello(), "greet Ada --times 3")
 	if err != nil || in.Times != 3 {
 		t.Errorf("got %+v, %v", in, err)
 	}
@@ -34,11 +34,11 @@ func TestGreet(t *testing.T) {
 
 // The handler on its own. It is an ordinary function.
 func TestGreetTwice(t *testing.T) {
-	io, out := sealeyetest.IO(t)
+	io, _ := sealeyetest.IO(t)
 
 	got, err := greet(t.Context(), io, greetInput{Name: "Ada", Times: 2})
-	if err != nil || len(got.Lines) != 2 || out.Stderr.String() != "greeting Ada\n" {
-		t.Errorf("got %+v, %v", got, err)
+	if err != nil || got != "Hello, Ada!\nHello, Ada!\n" {
+		t.Errorf("got %q, %v", got, err)
 	}
 }
 ```

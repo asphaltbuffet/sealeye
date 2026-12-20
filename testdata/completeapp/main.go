@@ -11,7 +11,7 @@ import (
 type input struct{ Site, File, Name string }
 
 func main() {
-	sealeye.Main(&sealeye.App{Name: "complete-app", Commands: []sealeye.Node{
+	sealeye.Main(&sealeye.App{Name: "complete-app", Commands: sealeye.Commands{
 		&sealeye.Command[input, string]{
 			Name: "pick",
 			Input: func(b *sealeye.Binder, in *input) {

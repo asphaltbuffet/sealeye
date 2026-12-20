@@ -16,14 +16,14 @@ import (
 
 type none = sealeye.None
 
-func command(name string, run func(context.Context, *sealeye.IO) (string, error)) sealeye.Node {
+func command(name string, run func(context.Context, *sealeye.IO) (string, error)) sealeye.CommandOrGroup {
 	return &sealeye.Command[none, string]{Name: name, Run: func(ctx context.Context, io *sealeye.IO, _ none) (string, error) {
 		return run(ctx, io)
 	}}
 }
 
 func main() {
-	app := &sealeye.App{Name: "demo", EnvPrefix: "DEMO", Commands: []sealeye.Node{
+	app := &sealeye.App{Name: "demo", EnvPrefix: "DEMO", Commands: sealeye.Commands{
 		command("ok", func(_ context.Context, io *sealeye.IO) (string, error) {
 			home, _ := io.Getenv("DEMO_HOME")
 

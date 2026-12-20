@@ -60,10 +60,10 @@ func puzzleApp(suggest SuggestFunc) *App {
 		Config: &Config{Flag: "config-file", Open: func(string, func(string) (string, bool)) (Source, error) {
 			return nil, errors.New("config was opened")
 		}},
-		Commands: []Node{
+		Commands: Commands{
 			ghost,
 			old,
-			&Group{Name: "add", Short: "add it", Aliases: []string{"a"}, Commands: []Node{puzzleCommand(suggest)}},
+			&Group{Name: "add", Short: "add it", Aliases: []string{"a"}, Commands: Commands{puzzleCommand(suggest)}},
 		},
 	}
 }
@@ -170,7 +170,7 @@ func TestCompleteRoot(t *testing.T) {
 
 	newApp := func() *App {
 		return &App{
-			Name: "demo", Commands: []Node{emptyCommand("list")},
+			Name: "demo", Commands: Commands{emptyCommand("list")},
 			Root: &Command[rootInput, string]{
 				Input: func(b *Binder, in *rootInput) {
 					b.Form(Arg(&in.Colour, "colour", OneOf("red", "blue")))
@@ -277,7 +277,7 @@ func TestSuggest(t *testing.T) {
 func TestCompleteRootFiles(t *testing.T) {
 	t.Parallel()
 
-	newApp := func(commands ...Node) *App {
+	newApp := func(commands ...CommandOrGroup) *App {
 		return &App{Name: "demo", Commands: commands, Root: &Command[rootInput, string]{
 			Input: func(b *Binder, in *rootInput) { b.Form(Arg(&in.Colour, "file").Files()) },
 			Run:   func(context.Context, *IO, rootInput) (string, error) { return "", nil },
