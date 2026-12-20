@@ -1,6 +1,6 @@
 # Coming from Cobra
 
-This is the same command in both libraries: `hello greet <name>`, with a `--times` flag from 1 to 10.
+Both examples build the same command: `hello greet <name>`, with a `--times` flag from 1 to 10.
 
 - [In Cobra](#in-cobra)
 - [In Sealeye](#in-sealeye)
@@ -79,13 +79,14 @@ func greet(_ context.Context, _ *sealeye.IO, in greetInput) (string, error) {
 | What a command produces | it prints | it returns a result, and Sealeye prints it |
 | `--json` | you write it | every command with a result has it |
 | A command that only does something | `return err` | the result type is `sealeye.None`: `return sealeye.None{}, err` |
-| `PersistentFlags` | inherited by subcommands | a shared function that declares the flags |
+| `PersistentFlags` | subcommands inherit them | a shared function declares the flags |
 | `PreRun` and `PostRun` | hooks on each command | calls in `Run`, or `App.Around` for every command |
 
-**Why an input struct?** A flag variable keeps its value between runs, so one test can change the next. A
-new input for each run can't. `Run` is also an ordinary function: a test can call `greet` with any `greetInput`.
+**Why an input struct?** A flag variable keeps its value between runs, so one test can change the next. Each run
+gets a new input, which prevents that. `Run` is also an ordinary function: a test can call `greet` with any
+`greetInput`.
 
-**Why return the result?** Sealeye can then print it as text or JSON, and a test can compare it without parsing
-text. Start with a string, and [use a struct](../README.md#when-to-return-a-struct) when a script needs the parts.
+**Why return the result?** Sealeye can then print it as text or JSON. A test can compare it without parsing text.
+Start with a string. When a script needs the parts, [use a struct](../README.md#when-to-return-a-struct).
 
 Next: [Input](input.md)
