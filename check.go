@@ -188,6 +188,10 @@ func (c *checker) flags(path string, flags, taken []*FlagSpec) {
 			c.addf(path, "flag %s is negatable but not boolean", f.label())
 		}
 
+		if f.placeholder != "" && (f.count || f.isBool()) {
+			c.addf(path, "flag %s has a placeholder but takes no value", f.label())
+		}
+
 		c.field(path, "flag "+f.label(), f.label(), f.field)
 	}
 

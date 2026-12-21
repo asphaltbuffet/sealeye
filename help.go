@@ -381,6 +381,9 @@ func flagEntries(flags []*FlagSpec) []HelpEntry {
 		}
 		if !f.count && !f.isBool() {
 			e.Type = typeName(f.target.Type())
+			if f.placeholder != "" {
+				e.Type = f.placeholder
+			}
 		}
 
 		entries = append(entries, e)

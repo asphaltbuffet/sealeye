@@ -33,6 +33,7 @@ with an `UnmarshalText` method. The value that a field already has is its defaul
 | A flag that may be absent, which differs from zero | a pointer field |
 | A flag that counts its uses, such as `-vvv` | `b.Count` |
 | A boolean that `--no-name` turns off, shown as `--[no-]name` | `.Negatable()` |
+| A name for the flag's value in help, such as `--date DATE` | `.Placeholder("DATE")` |
 | A flag that must be set | `.Required()` |
 | Flags that can't be used together | `b.Exclusive("one", "other")` |
 | An argument that may be left out | `.Optional()` |
@@ -51,6 +52,9 @@ b.Flag(&in.Header, "header", "", "print the column names").Negatable()
 Help shows it as `--[no-]header`. The negative form takes no value, so `--no-header=false` is a usage error.
 `App.Check` rejects `.Negatable()` on a flag that isn't boolean, and a declared `--no-header` beside a negatable
 `--header`.
+
+Help names a flag's value after its type, as in `--host string`. `.Placeholder("DATE")` replaces that name, in help and in
+the manual page. `App.Check` rejects a placeholder on a boolean or counting flag, which takes no value.
 
 `Input` runs often, also for help and completion. It must do nothing but declare.
 
