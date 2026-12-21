@@ -24,6 +24,19 @@ func TestListPrintsATable(t *testing.T) {
 	}
 }
 
+func TestListLeavesOutTheHeader(t *testing.T) {
+	t.Parallel()
+
+	got := sealeyetest.Run(t, newHarbor(), "list --species grey --no-header")
+
+	want := `2026-05-02  north-pier  grey  14
+2026-05-03  kelp-point  grey  31
+`
+	if got.Code != 0 || got.Stdout != want || got.Stderr != "" {
+		t.Errorf("got code %d, stderr %q, stdout\n%s", got.Code, got.Stderr, got.Stdout)
+	}
+}
+
 func TestListPrintsJSON(t *testing.T) {
 	t.Parallel()
 

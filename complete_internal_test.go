@@ -298,3 +298,35 @@ func TestCompleteRootFiles(t *testing.T) {
 	got, _, _ = completeWords(t, newApp(emptyCommand("list")), "")
 	wantValues(t, got, false, "completion", "list", "help")
 }
+
+func TestCompleteOffersNegativeForm(t *testing.T) {
+	t.Parallel()
+
+	app := &App{Name: "demo", Commands: Commands{&Command[struct{ Color bool }, string]{
+		Name: "do",
+		Input: func(b *Binder, in *struct{ Color bool }) {
+			b.Flag(&in.Color, "color", "", "colour the result").Negatable()
+		},
+		Run: func(context.Context, *IO, struct{ Color bool }) (string, error) { return "", nil },
+	}}}
+
+	for _, tt := range []struct {
+		words []string
+		want  []string
+	}{
+		{words: []string{"do", "--c"}, want: []string{"--color", "--no-color", "--help", "--json", "--plain", "--quiet", "--version"}},
+		{words: []string{"do", "--no-color", "--"}, want: []string{"--help", "--json", "--plain", "--quiet", "--version"}},
+		{words: []string{"do", "--no-color="}},
+	} {
+		t.Run(strings.Join(tt.words, " "), func(t *testing.T) {
+			t.Parallel()
+
+			got, _, err := completeWords(t, app, tt.words...)
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			wantValues(t, got, false, tt.want...)
+		})
+	}
+}
