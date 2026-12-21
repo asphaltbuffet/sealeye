@@ -1,10 +1,12 @@
 package sealeye_test
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/asphaltbuffet/sealeye"
+	"github.com/asphaltbuffet/sealeye/sealeyetest"
 )
 
 func shown(name, short string, hidden bool) sealeye.CommandOrGroup {
@@ -133,5 +135,17 @@ func TestCheckReportsSectionMistakes(t *testing.T) {
 				t.Errorf("got %v, want %s", errs, tt.want)
 			}
 		})
+	}
+}
+
+func TestCompletionOffersCommandsInSections(t *testing.T) {
+	t.Parallel()
+
+	got := sealeyetest.Complete(t, sectionApp(), "").Values
+
+	for _, want := range []string{"lend", "borrow", "check", "init"} {
+		if !slices.Contains(got, want) {
+			t.Errorf("%q not offered in %v", want, got)
+		}
 	}
 }
