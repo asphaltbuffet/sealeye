@@ -60,6 +60,7 @@ func newList() *sealeye.Command[listInput, sightingList] {
 			b.Flag(&in.Sites, "site", "", "only this site; can be repeated", sealeye.Each(sealeye.OneOf(allSites()...)))
 			b.Flag(&in.Min, "min", "m", "only sightings of at least this many seals", sealeye.Min(1))
 			b.Flag(&in.Date, "date", "", "only this day").
+				Placeholder("DATE").
 				Suggest(func(context.Context, *sealeye.IO) ([]string, error) { return daysAt(in.Sites), nil })
 			in.Header = true
 			b.Flag(&in.Header, "header", "", "print the column names").Negatable()

@@ -38,6 +38,7 @@ type FlagSpec struct {
 	hidden            bool
 	count             bool
 	negatable         bool         // --no-name turns it off
+	placeholder       string       // names the value in help
 	share             *SharedFlags // the shared flags that declared it; nil for a command's own
 
 	given  bool // used on the command line
@@ -122,6 +123,14 @@ func (f *FlagSpec) Required() *FlagSpec {
 // Hidden leaves the flag out of help.
 func (f *FlagSpec) Hidden() *FlagSpec {
 	f.hidden = true
+
+	return f
+}
+
+// Placeholder names the flag's value in help, such as DATE in --when DATE. Without
+// it, help names the type of the field.
+func (f *FlagSpec) Placeholder(name string) *FlagSpec {
+	f.placeholder = name
 
 	return f
 }

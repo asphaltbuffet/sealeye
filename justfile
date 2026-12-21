@@ -63,14 +63,10 @@ update-deps:
     go get -u -t ./...
     go mod tidy
 
-# Record the pictures in docs/images
+# Record the pictures in docs/images that are out of date; FORCE=1 records all
 [group('build')]
 gifs: build
-    #!/usr/bin/env bash
-    set -euo pipefail
-    pids=""
-    for tape in docs/tapes/*.tape; do vhs --quiet "$tape" & pids="$pids $!"; done
-    for pid in $pids; do wait "$pid" || exit 1; done
+    tools/gifs.sh
 
 # Collect the release notes; bump is major, minor or patch
 [group('release')]

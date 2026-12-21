@@ -23,8 +23,18 @@ type HelpData struct {
 	Examples   []string // complete command lines, including the app's name
 	Hidden     bool     // the command is left out of lists
 
-	// Sorted by name, without hidden ones.
+	// Sorted by name, without hidden ones. Commands holds those outside a section.
 	Commands, Args, Flags, GlobalFlags []HelpEntry
+
+	// Sections are in the order they were declared, without those whose commands
+	// are all hidden.
+	Sections []HelpSection
+}
+
+// HelpSection is a titled list of commands in help. See [Section].
+type HelpSection struct {
+	Title    string
+	Commands []HelpEntry // sorted by name, without hidden ones
 }
 
 // HelpEntry describes one command, argument or flag.
@@ -61,7 +71,22 @@ func writePage(w io.Writer, d HelpData, style func(Role, string) string, width i
 	}
 
 	p.section("Examples", d.Examples)
-	p.section("Available Commands", p.rows(d.Commands, HelpEntry.plainName, 0))
+	commandWidth := 0
+	for _, e := range d.Commands {
+		commandWidth = max(commandWidth, e.plainName().width())
+	}
+
+	for _, s := range d.Sections {
+		for _, e := range s.Commands {
+			commandWidth = max(commandWidth, e.plainName().width())
+		}
+	}
+
+	for _, s := range d.Sections {
+		p.section(s.Title, p.rows(s.Commands, HelpEntry.plainName, commandWidth))
+	}
+
+	p.section("Available Commands", p.rows(d.Commands, HelpEntry.plainName, commandWidth))
 
 	if slices.ContainsFunc(d.Args, func(e HelpEntry) bool { return e.Help != "" }) {
 		p.section("Arguments", p.rows(d.Args, HelpEntry.plainName, 0))
@@ -302,8 +327,9 @@ func (s *session) writeHelp(w io.Writer) error {
 func (s *session) helpData() HelpData {
 	d := HelpData{
 		Path: s.path, Short: s.info.short, Long: s.info.long, Usage: s.usage(),
-		Deprecated: s.info.deprecated, Aliases: s.info.aliases, Commands: commandEntries(s.info.children),
+		Deprecated: s.info.deprecated, Aliases: s.info.aliases,
 	}
+	d.Commands, d.Sections = commandLists(s.info.layout)
 
 	if s.call != nil {
 		for _, f := range s.call.binder.forms {
@@ -320,9 +346,9 @@ func (s *session) helpData() HelpData {
 	// The root command's page is also the app's page.
 	if s.call != nil && s.atTop() {
 		d.Short, d.Long = cmp.Or(s.app.Short, d.Short), cmp.Or(s.app.Long, d.Long)
-		d.Commands = commandEntries(s.app.nodes())
+		d.Commands, d.Sections = commandLists(s.app.layout())
 
-		if len(d.Commands) > 0 {
+		if len(d.Commands)+len(d.Sections) > 0 {
 			d.Usage += "\n" + s.path + " <command> [flags]"
 		}
 	}
@@ -381,6 +407,9 @@ func flagEntries(flags []*FlagSpec) []HelpEntry {
 		}
 		if !f.count && !f.isBool() {
 			e.Type = typeName(f.target.Type())
+			if f.placeholder != "" {
+				e.Type = f.placeholder
+			}
 		}
 
 		entries = append(entries, e)
@@ -442,4 +471,28 @@ func (a *App) pagesUnder(trail []nodeInfo, nodes Commands, hidden bool) []HelpDa
 	}
 
 	return pages
+}
+
+// commandLists splits commands as declared into those outside a section and the
+// sections that show at least one command.
+func commandLists(layout Commands) ([]HelpEntry, []HelpSection) {
+	var (
+		loose    Commands
+		sections []HelpSection
+	)
+
+	for _, node := range layout {
+		s := node.describe().section
+		if s == nil {
+			loose = append(loose, node)
+
+			continue
+		}
+
+		if entries := commandEntries(s.nodes.flat()); len(entries) > 0 {
+			sections = append(sections, HelpSection{Title: s.title, Commands: entries})
+		}
+	}
+
+	return commandEntries(loose), sections
 }

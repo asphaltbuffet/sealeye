@@ -55,6 +55,7 @@ func (c *checker) addf(path, format string, args ...any) {
 }
 
 func (c *checker) children(path string, nodes Commands, outer scope) {
+	nodes = c.unwrap(path, nodes, nil)
 	owners := map[string]string{}
 
 	for _, node := range nodes {
@@ -75,7 +76,7 @@ func (c *checker) children(path string, nodes Commands, outer scope) {
 
 		childPath := path + " " + info.name
 		if info.bind == nil {
-			c.children(childPath, info.children, c.share(childPath, info.shared, outer))
+			c.children(childPath, info.layout, c.share(childPath, info.shared, outer))
 		} else {
 			c.command(childPath, info, outer)
 		}
@@ -188,6 +189,10 @@ func (c *checker) flags(path string, flags, taken []*FlagSpec) {
 			c.addf(path, "flag %s is negatable but not boolean", f.label())
 		}
 
+		if f.placeholder != "" && (f.count || f.isBool()) {
+			c.addf(path, "flag %s has a placeholder but takes no value", f.label())
+		}
+
 		c.field(path, "flag "+f.label(), f.label(), f.field)
 	}
 
@@ -275,4 +280,31 @@ func clashOwner(f *FlagSpec) string {
 	}
 
 	return "a built-in flag"
+}
+
+// unwrap returns the commands with the contents of sections in their place, and
+// reports sections that have no title or lie inside another section.
+func (c *checker) unwrap(path string, nodes Commands, within *section) Commands {
+	var all Commands
+
+	for _, node := range nodes {
+		s := node.describe().section
+		if s == nil {
+			all = append(all, node)
+
+			continue
+		}
+
+		if s.title == "" {
+			c.addf(path, "section has no title")
+		}
+
+		if within != nil {
+			c.addf(path, "section %q is inside section %q", s.title, within.title)
+		}
+
+		all = append(all, c.unwrap(path, s.nodes, s)...)
+	}
+
+	return all
 }

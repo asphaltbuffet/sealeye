@@ -26,7 +26,7 @@ only place that pins tools: don't name a tool's version anywhere else.
 - `go test . -run Help -update`: accept changed help pages in `testdata/help`
 - `go test ./examples/harbor -run Help -update`: the same for the example
 - `go test . -run ManPage -update`: accept a changed manual page in `testdata/man`
-- `just gifs`: record `docs/images` again, after a change to how things look
+- `just gifs`: record the `docs/images` that a change to how things look has made out of date; `FORCE=1 just gifs` records all
 
 `README.md` is the short introduction, and the detail belongs in the guides, `docs/*.md`. Both quote
 `examples/harbor`, and a test there compares them: code after `<!-- harbor: FILE.go -->`,

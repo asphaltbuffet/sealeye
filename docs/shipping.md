@@ -33,6 +33,7 @@ of `OneOf`. For values that are only known at run time, add `Suggest`:
 <!-- harbor: list.go -->
 ```go
 b.Flag(&in.Date, "date", "", "only this day").
+	Placeholder("DATE").
 	Suggest(func(context.Context, *sealeye.IO) ([]string, error) { return daysAt(in.Sites), nil })
 ```
 

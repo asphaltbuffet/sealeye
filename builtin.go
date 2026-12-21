@@ -22,7 +22,11 @@ func (n builtinNode) describe() nodeInfo {
 }
 
 // nodes returns the app's commands and then the built-in ones.
-func (a *App) nodes() Commands {
+func (a *App) nodes() Commands { return a.layout().flat() }
+
+// layout returns the app's commands as declared, sections included, and then the
+// built-in ones.
+func (a *App) layout() Commands {
 	nodes := slices.Clone(a.Commands)
 
 	if name := a.builtins().Completion; name != "" {
@@ -69,7 +73,7 @@ func (a *App) completionCommand(name string) CommandOrGroup {
 			"Packages can install the same scripts as files. The one for zsh is called _" + a.Name + ".",
 		Examples: []string{name + " bash"},
 		// An app with a single command keeps its help short.
-		Hidden:   len(a.Commands) == 0,
+		Hidden:   len(a.Commands.flat()) == 0,
 		NoConfig: true,
 		Input: func(b *Binder, in *completionInput) {
 			b.Form(Arg(&in.Shell, "shell", OneOf(shellBash, shellZsh, shellFish)))
@@ -135,7 +139,7 @@ func (c *checker) builtinCommands(a *App) {
 		taken[name] = true
 	}
 
-	for _, node := range a.Commands {
+	for _, node := range a.Commands.flat() {
 		info := node.describe()
 
 		for _, name := range append([]string{info.name}, info.aliases...) {

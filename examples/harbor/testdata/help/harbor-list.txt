@@ -12,7 +12,7 @@ Examples:
   harbor list --no-header
 
 Flags:
-      --date string          only this day
+      --date DATE            only this day
       --[no-]header          print the column names (default true)
       --logbook string       the file of sightings (default harbor.log) [$HARBOR_LOGBOOK]
   -m, --min int              only sightings of at least this many seals (default 1)
