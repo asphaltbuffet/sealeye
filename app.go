@@ -21,6 +21,10 @@ type App struct {
 
 	Commands Commands
 
+	// Shared, if set, declares flags for every command that embeds its struct.
+	// See [Share].
+	Shared *SharedFlags
+
 	// Root, if set, is the command that runs when no subcommand is named.
 	Root CommandOrGroup
 
@@ -87,6 +91,10 @@ type Group struct {
 	Hidden     bool
 	Deprecated string
 	Commands   Commands
+
+	// Shared, if set, declares flags for every command under the group that
+	// embeds its struct. See [Share].
+	Shared *SharedFlags
 }
 
 // None is the input of a command without flags or arguments, and the result of
@@ -129,14 +137,16 @@ type nodeInfo struct {
 	noConfig          bool
 	builtin           bool // added by the library
 	children          Commands
-	problems          []string     // mistakes visible without binding
-	noResult          bool         // the result is None
-	bind              func() *call // nil for a group
+	shared            *SharedFlags                      // a group's shared flags, for the commands under it
+	problems          []string                          // mistakes visible without binding
+	noResult          bool                              // the result is None
+	bind              func(shares []*SharedFlags) *call // nil for a group
 }
 
 // call is one use of a command, with its own input value.
 type call struct {
 	binder   *Binder
+	problems []string // embedded structs that the shared flags can't fill
 	input    func() any
 	validate func() error
 	run      func(context.Context, *IO) (any, error)
@@ -145,7 +155,7 @@ type call struct {
 func (g *Group) describe() nodeInfo {
 	return nodeInfo{
 		name: g.Name, short: g.Short, long: g.Long, aliases: g.Aliases,
-		hidden: g.Hidden, deprecated: g.Deprecated, children: g.Commands,
+		hidden: g.Hidden, deprecated: g.Deprecated, children: g.Commands, shared: g.Shared,
 	}
 }
 
@@ -168,15 +178,19 @@ func (c *Command[In, Out]) describe() nodeInfo {
 	return info
 }
 
-func (c *Command[In, Out]) bind() *call {
+// bind makes a new input. The flags of the shares that it embeds come first.
+func (c *Command[In, Out]) bind(shares []*SharedFlags) *call {
 	in, b := new(In), new(Binder)
+	problems := embedShares(b, reflect.ValueOf(in).Elem(), shares)
+
 	if c.Input != nil {
 		c.Input(b, in)
 	}
 
 	return &call{
-		binder: b,
-		input:  func() any { return *in },
+		binder:   b,
+		problems: problems,
+		input:    func() any { return *in },
 		validate: func() error {
 			if c.Validate == nil {
 				return nil

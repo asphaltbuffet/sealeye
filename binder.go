@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"reflect"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -36,6 +37,7 @@ type FlagSpec struct {
 	required          bool
 	hidden            bool
 	count             bool
+	share             *SharedFlags // the shared flags that declared it; nil for a command's own
 
 	given  bool // used on the command line
 	broken bool // used without the value it needs
@@ -357,4 +359,11 @@ func (a *App) newGlobals() *globals {
 	}
 
 	return g
+}
+
+// takeUses gives f what the command line said to other, the same flag declared
+// on another value.
+func (f *FlagSpec) takeUses(other *FlagSpec) {
+	f.given, f.broken = other.given, other.broken
+	f.uses, f.texts = other.uses, slices.Clone(other.texts)
 }

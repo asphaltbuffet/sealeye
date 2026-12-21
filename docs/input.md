@@ -4,6 +4,7 @@ A command's `Input` function says which flags and arguments fill the fields of a
 and checks the values, then passes the filled struct to `Run`. Each run gets a new one.
 
 - [Flags and arguments](#flags-and-arguments)
+- [Flags that commands share](#flags-that-commands-share)
 - [Rules for values](#rules-for-values)
 - [Where a value comes from](#where-a-value-comes-from)
 - [Config files](#config-files)
@@ -38,6 +39,50 @@ with an `UnmarshalText` method. The value that a field already has is its defaul
 | A command that accepts different numbers of arguments | one `b.Form` for each number |
 
 `Input` runs often, also for help and completion. It must do nothing but declare.
+
+## Flags that commands share
+
+When several commands need the same flags, declare them once on the app or a group with `sealeye.Share`. Harbor
+shares `--logbook`:
+
+<!-- harbor: logbook.go -->
+```go
+type Logbook struct {
+	Path string
+}
+
+func shareLogbook() *sealeye.SharedFlags {
+	return sealeye.Share(func(b *sealeye.Binder, in *Logbook) {
+		in.Path = "harbor.log"
+		b.Flag(&in.Path, "logbook", "", "the file of sightings").
+			Env("HARBOR_LOGBOOK").
+			Config("logbook").
+			Files()
+	})
+}
+```
+
+The app sets `Shared: shareLogbook()`. A command receives the flags by embedding the struct in its input. Sealeye
+fills it before the command's `Input` runs:
+
+<!-- harbor: list.go -->
+```go
+type listInput struct {
+	Logbook
+
+	Species string
+```
+
+- The flags work before and after the command's name: `harbor --logbook x list` and `harbor list --logbook x`.
+- A command that doesn't embed the struct rejects the flags as unknown. Its help leaves them out.
+- Under nested groups, a command can embed the shared struct of each one.
+- Rules, defaults, `Env`, `Config` and `Suggest` work as they do for a command's own flags.
+- `App.Check` reports a shared name that a command, another shared struct or a built-in flag also uses. It also
+  reports an embedded struct that Sealeye can't fill. Such a struct has an unexported type, sits behind a
+  pointer, or has no group above the command that shares it.
+
+`App.Around` can't read shared values. Give the shared struct a method, and call it from `Run`. Harbor's `list`
+calls `in.sightings()`.
 
 ## Rules for values
 

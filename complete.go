@@ -87,10 +87,10 @@ func (s *session) complete(ctx context.Context, streams *IO, words []string) (co
 }
 
 // canNameCommand reports whether the line has led to the root command only
-// because it names no other one yet.
+// because it names no other one yet. Shared flags may come before a command's name.
 func (s *session) canNameCommand() bool {
 	return s.atTop() && len(s.parser.args) == 0 &&
-		!slices.ContainsFunc(s.call.binder.flags, func(f *FlagSpec) bool { return f.given })
+		!slices.ContainsFunc(s.call.binder.flags, func(f *FlagSpec) bool { return f.given && f.share == nil })
 }
 
 func (s *session) commandNames(nodes Commands) []candidate {

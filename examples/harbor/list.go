@@ -10,6 +10,8 @@ import (
 )
 
 type listInput struct {
+	Logbook
+
 	Species string
 	Sites   []string
 	Min     int
@@ -60,7 +62,7 @@ func newList() *sealeye.Command[listInput, sightingList] {
 func list(_ context.Context, io *sealeye.IO, in listInput) (sightingList, error) {
 	found := []sighting{} // not nil, so that --json prints [] when nothing matches
 
-	for _, s := range allSightings() {
+	for _, s := range in.sightings() {
 		if (in.Species == "" || s.Species == in.Species) &&
 			(len(in.Sites) == 0 || slices.Contains(in.Sites, s.Site)) &&
 			s.Count >= in.Min && (in.Date == "" || s.Date == in.Date) {

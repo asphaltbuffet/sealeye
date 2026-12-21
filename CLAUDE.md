@@ -59,6 +59,7 @@ links. Judge and document looks with harbor.
 | File | Holds |
 |---|---|
 | `app.go`, `binder.go`, `check.go` | definitions, declaring inputs, checking definitions |
+| `shared.go` | flags that an app or group shares with the commands under it |
 | `rules.go`, `value.go` | validation rules, turning text into typed values |
 | `route.go`, `parse.go` | one run's state and finding the command; reading flags |
 | `source.go`, `resolve.go` | environment and config; filling and validating the input |

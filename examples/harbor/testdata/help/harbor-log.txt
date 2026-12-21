@@ -12,6 +12,7 @@ Arguments:
   <count>     how many you saw
 
 Flags:
+      --logbook string       the file of sightings (default harbor.log) [$HARBOR_LOGBOOK]
       --site string          where you saw them (north-pier, sandbar, kelp-point, fog-rock) (default north-pier)
   -y, --yes                  don't ask about large counts
 

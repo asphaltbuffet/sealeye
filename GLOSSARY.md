@@ -22,3 +22,7 @@ _Avoid_: action, node
 **Group**:
 A named set of commands and other groups. It does no work of its own.
 _Avoid_: parent command, node
+
+**Shared flag**:
+A flag that an app or a group declares once. It reaches only the commands under it whose input embeds its struct.
+_Avoid_: persistent flag, global flag, inherited flag
