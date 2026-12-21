@@ -13,7 +13,7 @@ set -euo pipefail
 # What the pictures show: the example, and the library files that decide how
 # output looks. Add a file here when a picture starts to depend on it.
 shared='glob:"examples/harbor/*.go" | glob:"charmui/*.go" | glob:"go.sum"'
-for file in errors help io output display progress prompt rules suggest text ui value; do
+for file in errors help io output display progress prompt rules suggest text ui value complete; do
     shared="$shared | glob:\"$file.go\""
 done
 # Tests don't change a picture.
