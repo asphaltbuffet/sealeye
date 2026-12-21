@@ -69,8 +69,12 @@ func siteApp() *App {
 			Name: "do",
 			Input: func(b *Binder, in *siteInput) {
 				b.Flag(&in.Site, "site", "", "where: the place").Suggest(
-					func(context.Context, *IO) ([]string, error) {
-						return []string{"north-pier", "kelp point", "a:b", "$(touch pwned)", `it's "5`}, nil
+					func(context.Context, *IO) ([]Suggestion, error) {
+						return []Suggestion{
+							{Value: "north-pier", Help: "the main\tpier:\nbig"},
+							{Value: "kelp point", Help: "a bay"},
+							{Value: "a:b"}, {Value: "$(touch pwned)"}, {Value: `it's "5`},
+						}, nil
 					})
 				b.Flag(&in.File, "file", "", "").Files()
 			},
@@ -106,7 +110,8 @@ func TestProtocol(t *testing.T) {
 		{[]string{"bash", `demo do --file x`, "x"}, ":files\n"},
 		{[]string{"bash", `demo`, "demo"}, ":words\n"},
 		{[]string{"zsh", "do", "-"}, ":words\n--file\n--site:where: the place\n" + flags},
-		{[]string{"zsh", "do", "--site", "a"}, ":words\nnorth-pier\nkelp point\na\\:b\n$(touch pwned)\nit's \"5\n"},
+		{[]string{"zsh", "do", "--site", "a"}, ":words\nnorth-pier:the main pier: big\nkelp point:a bay\na\\:b\n$(touch pwned)\nit's \"5\n"},
+		{[]string{"fish", "do", "--site", "k"}, ":words\nnorth-pier\tthe main pier: big\nkelp point\ta bay\na:b\t\n$(touch pwned)\t\nit's \"5\t\n"},
 		{[]string{"zsh", "do", "--file", ""}, ":files\n"},
 		{[]string{"fish", "do", "--file=x"}, ":files\n"},
 		{[]string{"fish", ""}, ":words\ncompletion\tprint a completion script for your shell\ndo\t\nhelp\tshow help for a command\n"},
@@ -146,7 +151,7 @@ func TestProtocolAfterFailure(t *testing.T) {
 
 	var stdout, stderr strings.Builder
 
-	app := puzzleApp(func(_ context.Context, io *IO) ([]string, error) {
+	app := puzzleApp(func(_ context.Context, io *IO) ([]Suggestion, error) {
 		_, err := io.Source()
 
 		return nil, err

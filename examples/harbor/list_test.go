@@ -177,3 +177,12 @@ func TestListSuggestsDates(t *testing.T) {
 		}
 	}
 }
+
+func TestDaysAtDescribesDays(t *testing.T) {
+	t.Parallel()
+
+	got := daysAt([]string{"sandbar"})
+	if len(got) == 0 || got[0].Help == "" {
+		t.Errorf("got %v, want days that say how many sightings they have", got)
+	}
+}

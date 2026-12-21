@@ -26,7 +26,7 @@ func pickApp(suggest sealeye.SuggestFunc) *sealeye.App {
 	})
 }
 
-func runners(_ context.Context, io *sealeye.IO) ([]string, error) {
+func runners(_ context.Context, io *sealeye.IO) ([]sealeye.Suggestion, error) {
 	source, err := io.Source()
 	if err != nil {
 		return nil, err
@@ -34,7 +34,12 @@ func runners(_ context.Context, io *sealeye.IO) ([]string, error) {
 
 	value, _ := source.Lookup("runners")
 
-	return value.Strings, nil
+	suggestions := make([]sealeye.Suggestion, len(value.Strings))
+	for i, s := range value.Strings {
+		suggestions[i] = sealeye.Suggestion{Value: s}
+	}
+
+	return suggestions, nil
 }
 
 func TestComplete(t *testing.T) {
@@ -65,7 +70,7 @@ func TestComplete(t *testing.T) {
 func TestCompleteMistakes(t *testing.T) {
 	t.Parallel()
 
-	broken := func(context.Context, *sealeye.IO) ([]string, error) { return nil, errors.New("boom") }
+	broken := func(context.Context, *sealeye.IO) ([]sealeye.Suggestion, error) { return nil, errors.New("boom") }
 
 	wantFailure(t, record(t, func(t testing.TB) { sealeyetest.Complete(t, pickApp(broken), "pick --runner ") }),
 		`"pick --runner "`, "suggesting values for --runner: boom")
@@ -81,7 +86,7 @@ func TestCheckNeverSuggests(t *testing.T) {
 	t.Parallel()
 
 	sealeyetest.Check(t, func() *sealeye.App {
-		return pickApp(func(context.Context, *sealeye.IO) ([]string, error) {
+		return pickApp(func(context.Context, *sealeye.IO) ([]sealeye.Suggestion, error) {
 			t.Error("Check called a Suggest function")
 
 			return nil, nil

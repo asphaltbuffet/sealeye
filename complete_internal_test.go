@@ -22,12 +22,12 @@ func puzzleCommand(suggest SuggestFunc) *Command[puzzleInput, string] {
 		Input: func(b *Binder, in *puzzleInput) {
 			b.Form(Arg(&in.URL, "url"))
 			b.Form(Arg(&in.Year, "year"), Arg(&in.Day, "day").Suggest(
-				func(context.Context, *IO) ([]string, error) {
+				func(context.Context, *IO) ([]Suggestion, error) {
 					if in.Year == 2015 {
-						return []string{"25"}, nil
+						return []Suggestion{{Value: "25"}}, nil
 					}
 
-					return []string{"12"}, nil
+					return []Suggestion{{Value: "12"}}, nil
 				}))
 
 			lang := b.Flag(&in.Lang, "lang", "l", "language\tto use\nand more", OneOf("go", "py"))
@@ -232,25 +232,27 @@ func TestSuggest(t *testing.T) {
 		err     string
 	}{
 		"wins over choices": {
-			func(_ context.Context, io *IO) ([]string, error) {
+			func(_ context.Context, io *IO) ([]Suggestion, error) {
 				fmt.Fprintln(io.Out, "noise")
 
-				return []string{"a", "b\nc", "d\te", "f"}, nil
+				return []Suggestion{{Value: "a"}, {Value: "b\nc"}, {Value: "d\te"}, {Value: "f"}}, nil
 			}, []string{"a", "f"}, "",
 		},
 		"fails": {
-			func(context.Context, *IO) ([]string, error) { return []string{"x"}, errors.New("boom") },
+			func(context.Context, *IO) ([]Suggestion, error) {
+				return []Suggestion{{Value: "x"}}, errors.New("boom")
+			},
 			nil, "suggesting values for --lang: boom",
 		},
 		"prompts": {
-			func(ctx context.Context, io *IO) ([]string, error) {
+			func(ctx context.Context, io *IO) ([]Suggestion, error) {
 				_, err := io.Confirm(ctx, "Sure?", "yes")
 
 				return nil, err
 			}, nil, "suggesting values for --lang: ",
 		},
 		"reads config": {
-			func(_ context.Context, io *IO) ([]string, error) {
+			func(_ context.Context, io *IO) ([]Suggestion, error) {
 				_, err := io.Source()
 
 				return nil, err
@@ -271,6 +273,27 @@ func TestSuggest(t *testing.T) {
 				t.Errorf("got the error %v, want %q", err, tt.err)
 			}
 		})
+	}
+}
+
+func TestSuggestHelp(t *testing.T) {
+	t.Parallel()
+
+	app := puzzleApp(func(context.Context, *IO) ([]Suggestion, error) {
+		return []Suggestion{
+			{Value: "go", Help: "the \tGo\r\nlanguage"},
+			{Value: "py"},
+		}, nil
+	})
+
+	got, _, err := completeWords(t, app, "add", "aoc", "--lang", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	want := []candidate{{value: "go", help: "the Go language"}, {value: "py"}}
+	if !slices.Equal(got.candidates, want) {
+		t.Errorf("got %q, want %q", got.candidates, want)
 	}
 }
 

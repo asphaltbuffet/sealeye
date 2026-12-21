@@ -283,4 +283,4 @@ func TestCheckNamesNestedCommands(t *testing.T) {
 	}
 }
 
-func noValues(context.Context, *sealeye.IO) ([]string, error) { return nil, nil }
+func noValues(context.Context, *sealeye.IO) ([]sealeye.Suggestion, error) { return nil, nil }
