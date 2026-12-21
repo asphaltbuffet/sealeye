@@ -148,7 +148,7 @@ func (a *App) allShares() []*SharedFlags {
 			}
 		}
 	}
-	walk(a.Shared, a.Commands)
+	walk(a.Shared, a.Commands.flat())
 
 	return all
 }

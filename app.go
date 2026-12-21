@@ -48,6 +48,36 @@ type App struct {
 // Commands lists what an [App] or a [Group] offers.
 type Commands []CommandOrGroup
 
+// Section lists commands under a heading in help. It changes nothing else: the
+// commands keep their names, and routing, hints and completion treat them as if they
+// stood in the list of the app or group that holds the section. Sections cannot
+// be nested.
+func Section(title string, nodes ...CommandOrGroup) CommandOrGroup {
+	return &section{title: title, nodes: nodes}
+}
+
+type section struct {
+	title string
+	nodes Commands
+}
+
+func (s *section) describe() nodeInfo { return nodeInfo{section: s} }
+
+// flat returns the commands with the contents of sections in their place.
+func (c Commands) flat() Commands {
+	var all Commands
+
+	for _, node := range c {
+		if s := node.describe().section; s != nil {
+			all = append(all, s.nodes.flat()...)
+		} else {
+			all = append(all, node)
+		}
+	}
+
+	return all
+}
+
 // CommandOrGroup is a [Command] or a [Group].
 type CommandOrGroup interface {
 	describe() nodeInfo
@@ -135,8 +165,10 @@ type nodeInfo struct {
 	hidden            bool
 	deprecated        string
 	noConfig          bool
-	builtin           bool // added by the library
-	children          Commands
+	builtin           bool                              // added by the library
+	section           *section                          // set only for a section; every other field is empty
+	children          Commands                          // without sections
+	layout            Commands                          // with sections, as declared
 	shared            *SharedFlags                      // a group's shared flags, for the commands under it
 	problems          []string                          // mistakes visible without binding
 	noResult          bool                              // the result is None
@@ -155,7 +187,7 @@ type call struct {
 func (g *Group) describe() nodeInfo {
 	return nodeInfo{
 		name: g.Name, short: g.Short, long: g.Long, aliases: g.Aliases,
-		hidden: g.Hidden, deprecated: g.Deprecated, children: g.Commands, shared: g.Shared,
+		hidden: g.Hidden, deprecated: g.Deprecated, children: g.Commands.flat(), layout: g.Commands, shared: g.Shared,
 	}
 }
 

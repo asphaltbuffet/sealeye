@@ -90,6 +90,26 @@ to stderr. To show progress, see [Progress](progress.md).
 `--json` also hides progress and status lines, and prints errors as a JSON object on stderr. With
 `EnvPrefix: "HELLO"`, the variables `HELLO_QUIET`, `HELLO_JSON` and `HELLO_PLAIN` work too.
 
+## Sections in help
+
+Help lists commands alphabetically under one heading. A section gives some of them a heading of their own. It changes
+only how help looks: the command is still `harbor list`, and routing, hints and completion ignore sections. Sections
+work in an app and in a group, and appear in the order you declare them. Commands outside a section stay under
+"Available Commands", after the sections.
+
+<!-- harbor: main.go -->
+```go
+Commands: sealeye.Commands{
+	sealeye.Section("Sightings", newList(), newSurvey(), newLog()),
+	newCharts(),
+	newLogin(),
+},
+```
+
+A section whose commands are all hidden isn't shown. `App.Check` rejects a section without a title and a section
+inside a section. `HelpData.Sections` carries them to a custom `App.Help`, and the manual page names the section of each
+command.
+
 ## Errors and exit codes
 
 | Case | Printed to stderr | Code |

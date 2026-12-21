@@ -6,13 +6,15 @@ and it changes nothing on your computer.
 Usage:
   harbor <command> [flags]
 
+Sightings:
+  list         list past sightings
+  log          pretend to log a sighting
+  survey       count the seals at every site
+
 Available Commands:
   charts       work with sea charts
   completion   print a completion script for your shell
-  list         list past sightings
-  log          pretend to log a sighting
   login        ask for a token, then throw it away
-  survey       count the seals at every site
 
 Global Flags:
   -c, --config-file string   config file

@@ -23,6 +23,10 @@ _Avoid_: action, node
 A named set of commands and other groups. It does no work of its own.
 _Avoid_: parent command, node
 
+**Section**:
+A titled list of commands in help. It changes how help looks and nothing else: the commands keep their names and their place in the group or app that holds the section.
+_Avoid_: command group, category
+
 **Shared flag**:
 A flag that an app or a group declares once. It reaches only the commands under it whose input embeds its struct.
 _Avoid_: persistent flag, global flag, inherited flag

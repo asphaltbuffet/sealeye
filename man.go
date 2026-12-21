@@ -31,9 +31,18 @@ func (a *App) writeMan(w io.Writer, build version.Info) error {
 	p.section("ARGUMENTS", func() { p.entries(top.Args, HelpEntry.plainName) })
 	p.section("OPTIONS", func() { p.entries(top.Flags, HelpEntry.flagName) })
 	p.section("EXAMPLES", func() { p.literal(top.Examples) })
+	under := map[string]string{} // command path to the title of its section
+	for _, d := range pages {
+		for _, s := range d.Sections {
+			for _, e := range s.Commands {
+				under[d.Path+" "+e.Name] = s.Title
+			}
+		}
+	}
+
 	p.section("COMMANDS", func() {
 		for _, d := range commands {
-			p.command(d)
+			p.command(d, under[d.Path])
 		}
 	})
 	p.section("GLOBAL OPTIONS", func() { p.entries(builtin, HelpEntry.flagName) })
@@ -160,7 +169,7 @@ func (p *manPage) entries(entries []HelpEntry, name func(HelpEntry) entryName) {
 	}
 }
 
-func (p *manPage) command(d HelpData) {
+func (p *manPage) command(d HelpData, section string) {
 	p.line(".SS " + roff(d.Path))
 	p.usage(d)
 
@@ -169,6 +178,10 @@ func (p *manPage) command(d HelpData) {
 			p.line(".PP")
 			p.text(text)
 		}
+	}
+
+	if section != "" {
+		paragraph("Section: " + section)
 	}
 
 	paragraph(cmp.Or(d.Long, d.Short))

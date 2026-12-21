@@ -31,7 +31,7 @@ func (a *App) newSession(inv Invocation) *session {
 	s.display = &display{session: s}
 	s.parser = &parser{binders: []*Binder{&s.globals.binder}}
 	s.source = sync.OnceValues(s.openSource)
-	s.info = nodeInfo{name: a.Name, short: a.Short, long: a.Long, children: a.nodes()}
+	s.info = nodeInfo{name: a.Name, short: a.Short, long: a.Long, children: a.nodes(), layout: a.layout()}
 	s.share(a.Shared)
 
 	return s

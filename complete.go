@@ -75,7 +75,7 @@ func (s *session) complete(ctx context.Context, streams *IO, words []string) (co
 
 	// A command can stand here too. An app that has none keeps the place for its
 	// argument.
-	if s.canNameCommand() && len(s.app.Commands) > 0 {
+	if s.canNameCommand() && len(s.app.Commands.flat()) > 0 {
 		found.candidates = append(s.commandNames(s.app.nodes()), found.candidates...)
 	}
 
