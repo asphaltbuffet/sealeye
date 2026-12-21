@@ -14,8 +14,9 @@ type session struct {
 	parser  *parser
 	display *display
 
-	// The command or group the arguments lead to.
+	// The command or group the arguments lead to, and the shared flags in scope there.
 	path       string
+	shares     []*SharedFlags
 	info       nodeInfo
 	call       *call // nil for a group
 	deprecated []string
@@ -31,6 +32,7 @@ func (a *App) newSession(inv Invocation) *session {
 	s.parser = &parser{binders: []*Binder{&s.globals.binder}}
 	s.source = sync.OnceValues(s.openSource)
 	s.info = nodeInfo{name: a.Name, short: a.Short, long: a.Long, children: a.nodes()}
+	s.share(a.Shared)
 
 	return s
 }
@@ -84,7 +86,8 @@ func (s *session) route() {
 // leftover handles tokens that don't name a command.
 func (s *session) leftover(tokens []string, isFlag bool) {
 	siblings := s.info.children
-	s.parser.misplaced = func(label string) bool { return anyAccepts(siblings, label) }
+	shares := s.shares
+	s.parser.misplaced = func(label string) bool { return anyAccepts(siblings, label, shares) }
 
 	if s.atTop() && s.app.Root != nil {
 		s.enter(s.path, s.app.Root.describe())
@@ -151,9 +154,11 @@ func (s *session) enter(path string, info nodeInfo) {
 		s.deprecated = append(s.deprecated, fmt.Sprintf("%q is deprecated: %s", info.name, info.deprecated))
 	}
 
+	s.share(info.shared)
+
 	if info.bind != nil {
-		s.call = info.bind()
-		s.parser.binders = append(s.parser.binders, s.call.binder)
+		s.call = info.bind(s.shares)
+		s.adopt()
 	}
 }
 
@@ -170,14 +175,20 @@ func findNode(nodes Commands, name string) (nodeInfo, bool) {
 }
 
 // anyAccepts reports whether any command under nodes declares the flag.
-func anyAccepts(nodes Commands, label string) bool {
+func anyAccepts(nodes Commands, label string, shares []*SharedFlags) bool {
 	return slices.ContainsFunc(nodes, func(node CommandOrGroup) bool {
 		info := node.describe()
-		if info.bind == nil {
-			return anyAccepts(info.children, label)
+
+		inner := shares
+		if info.shared != nil {
+			inner = append(slices.Clip(shares), info.shared)
 		}
 
-		own := parser{binders: []*Binder{info.bind().binder}}
+		if info.bind == nil {
+			return anyAccepts(info.children, label, inner)
+		}
+
+		own := parser{binders: []*Binder{info.bind(inner).binder}}
 
 		return own.lookup(label) != nil
 	})

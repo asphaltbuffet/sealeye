@@ -14,6 +14,8 @@ const (
 )
 
 type logInput struct {
+	Logbook
+
 	Species string
 	Count   int
 	Site    string

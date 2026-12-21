@@ -26,6 +26,7 @@ func newHarbor() *sealeye.App {
 		EnvPrefix: "HARBOR",
 		UI:        charmui.New(),
 		Config:    viperconfig.New("config-file", "c", loadConfig),
+		Shared:    shareLogbook(),
 		Commands: sealeye.Commands{
 			newList(),
 			newSurvey(),

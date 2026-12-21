@@ -3,6 +3,8 @@ package sealeye
 import (
 	"errors"
 	"fmt"
+	"reflect"
+	"slices"
 	"unicode/utf8"
 )
 
@@ -14,8 +16,10 @@ func (a *App) Check() []error {
 		return []error{errors.New("app has no name")}
 	}
 
-	c := &checker{globals: &a.newGlobals().binder, hasConfig: a.Config != nil}
+	c := &checker{globals: &a.newGlobals().binder, hasConfig: a.Config != nil, allShares: a.allShares()}
 	c.flags(a.Name, c.globals.flags, nil)
+
+	shared := c.share(a.Name, a.Shared, scope{})
 
 	c.builtinCommands(a)
 
@@ -23,11 +27,11 @@ func (a *App) Check() []error {
 		if info := a.Root.describe(); info.bind == nil {
 			c.addf(a.Name, "Root must be a command, not a group")
 		} else {
-			c.command(a.Name, info)
+			c.command(a.Name, info, shared)
 		}
 	}
 
-	c.children(a.Name, a.Commands)
+	c.children(a.Name, a.Commands, shared)
 
 	return c.errs
 }
@@ -40,6 +44,7 @@ const (
 )
 
 type checker struct {
+	allShares []*SharedFlags
 	globals   *Binder
 	hasConfig bool
 	errs      []error
@@ -49,7 +54,7 @@ func (c *checker) addf(path, format string, args ...any) {
 	c.errs = append(c.errs, fmt.Errorf(path+": "+format, args...))
 }
 
-func (c *checker) children(path string, nodes Commands) {
+func (c *checker) children(path string, nodes Commands, outer scope) {
 	owners := map[string]string{}
 
 	for _, node := range nodes {
@@ -70,27 +75,58 @@ func (c *checker) children(path string, nodes Commands) {
 
 		childPath := path + " " + info.name
 		if info.bind == nil {
-			c.children(childPath, info.children)
+			c.children(childPath, info.children, c.share(childPath, info.shared, outer))
 		} else {
-			c.command(childPath, info)
+			c.command(childPath, info, outer)
 		}
 	}
 }
 
-func (c *checker) command(path string, info nodeInfo) {
+// scope is the shared flags that reach a command.
+type scope struct {
+	shares []*SharedFlags
+	flags  []*FlagSpec
+}
+
+// share checks the shared flags of the app or a group, and returns the scope
+// of the commands under it.
+func (c *checker) share(path string, shared *SharedFlags, outer scope) scope {
+	if shared == nil {
+		return outer
+	}
+
+	b := shared.binder()
+	c.flags(path, b.flags, slices.Concat(c.globals.flags, outer.flags))
+	c.configKeys(path, b.flags)
+
+	if len(b.forms) > 0 {
+		c.addf(path, "shared flags cannot take arguments")
+	}
+
+	return scope{
+		shares: append(slices.Clip(outer.shares), shared),
+		flags:  slices.Concat(outer.flags, b.flags),
+	}
+}
+
+func (c *checker) command(path string, info nodeInfo, shared scope) {
 	for _, problem := range info.problems {
 		c.addf(path, "%s", problem)
 	}
 
-	b := info.bind().binder
-	c.flags(path, b.flags, c.globals.flags)
-	c.forms(path, b.forms)
+	call := info.bind(shared.shares)
+	call.problems = append(call.problems, strays(reflect.TypeOf(call.input()), c.allShares, shared.shares)...)
 
-	for _, f := range b.flags {
-		if f.config != "" && !c.hasConfig {
-			c.addf(path, "flag %s reads config key %q but the app has no config", f.label(), f.config)
-		}
+	for _, problem := range call.problems {
+		c.addf(path, "%s", problem)
 	}
+
+	// The shared flags were checked where they were declared.
+	b := call.binder
+	own := slices.DeleteFunc(slices.Clone(b.flags), func(f *FlagSpec) bool { return f.share != nil })
+	c.flags(path, own, slices.Concat(c.globals.flags, shared.flags))
+	c.forms(path, b.forms)
+	c.configKeys(path, own)
 
 	for _, names := range b.exclusive {
 		for _, name := range names {
@@ -101,12 +137,25 @@ func (c *checker) command(path string, info nodeInfo) {
 	}
 }
 
-func (c *checker) flags(path string, flags, builtin []*FlagSpec) {
-	long, short := map[string]bool{}, map[string]*FlagSpec{}
-	builtinLong, builtinShort := map[string]bool{}, map[string]bool{}
+func (c *checker) configKeys(path string, flags []*FlagSpec) {
+	for _, f := range flags {
+		if f.config != "" && !c.hasConfig {
+			c.addf(path, "flag %s reads config key %q but the app has no config", f.label(), f.config)
+		}
+	}
+}
 
-	for _, f := range builtin {
-		builtinLong[f.name], builtinShort[f.short] = true, f.short != ""
+// flags checks flags declared together, and that none clashes with the taken
+// ones: built-in or shared.
+func (c *checker) flags(path string, flags, taken []*FlagSpec) {
+	long, short := map[string]bool{}, map[string]*FlagSpec{}
+	takenLong, takenShort := map[string]*FlagSpec{}, map[string]*FlagSpec{}
+
+	for _, f := range taken {
+		takenLong[f.name] = f
+		if f.short != "" {
+			takenShort[f.short] = f
+		}
 	}
 
 	for _, f := range flags {
@@ -117,8 +166,8 @@ func (c *checker) flags(path string, flags, builtin []*FlagSpec) {
 			continue
 		case long[f.name]:
 			c.addf(path, "flag %s is declared twice", f.label())
-		case builtinLong[f.name]:
-			c.addf(path, "flag %s clashes with a built-in flag", f.label())
+		case takenLong[f.name] != nil:
+			c.addf(path, "flag %s clashes with %s", f.label(), clashOwner(takenLong[f.name]))
 		}
 
 		long[f.name] = true
@@ -129,8 +178,8 @@ func (c *checker) flags(path string, flags, builtin []*FlagSpec) {
 			c.addf(path, "short flag %q must be one character", f.short)
 		case short[f.short] != nil:
 			c.addf(path, "short flag -%s is used by %s and %s", f.short, short[f.short].label(), f.label())
-		case builtinShort[f.short]:
-			c.addf(path, "short flag -%s of %s clashes with a built-in flag", f.short, f.label())
+		case takenShort[f.short] != nil:
+			c.addf(path, "short flag -%s of %s clashes with %s", f.short, f.label(), clashOwner(takenShort[f.short]))
 		default:
 			short[f.short] = f
 		}
@@ -190,4 +239,13 @@ func (b *Binder) find(name string) *FlagSpec {
 	}
 
 	return nil
+}
+
+// clashOwner says what declared a flag that another one clashes with.
+func clashOwner(f *FlagSpec) string {
+	if f.share != nil {
+		return "a shared flag"
+	}
+
+	return "a built-in flag"
 }

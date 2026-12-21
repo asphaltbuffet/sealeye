@@ -1,0 +1,5 @@
+kind: Added
+body: '`App.Shared` and `Group.Shared` declare flags once with `sealeye.Share`. A command accepts them by embedding their struct.'
+time: 2026-12-20T13:00:00Z
+custom:
+  Issue: '#7'

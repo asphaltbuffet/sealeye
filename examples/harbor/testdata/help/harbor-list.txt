@@ -12,6 +12,7 @@ Examples:
 
 Flags:
       --date string          only this day
+      --logbook string       the file of sightings (default harbor.log) [$HARBOR_LOGBOOK]
   -m, --min int              only sightings of at least this many seals (default 1)
       --site strings         only this site; can be repeated (north-pier, sandbar, kelp-point, fog-rock)
   -s, --species string       only this species (grey, harbor, ringed) [$HARBOR_SPECIES]

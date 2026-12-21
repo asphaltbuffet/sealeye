@@ -79,7 +79,7 @@ func greet(_ context.Context, _ *sealeye.IO, in greetInput) (string, error) {
 | What a command produces | it prints | it returns a result, and Sealeye prints it |
 | `--json` | you write it | every command with a result has it |
 | A command that only does something | `return err` | the result type is `sealeye.None`: `return sealeye.None{}, err` |
-| `PersistentFlags` | subcommands inherit them | a shared function declares the flags |
+| `PersistentFlags` | subcommands inherit them | [shared flags](input.md#flags-that-commands-share), which a command accepts by embedding their struct |
 | `PreRun` and `PostRun` | hooks on each command | calls in `Run`, or `App.Around` for every command |
 
 **Why an input struct?** A flag variable keeps its value between runs, so one test can change the next. Each run

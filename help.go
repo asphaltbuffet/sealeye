@@ -412,20 +412,26 @@ func (a *App) Pages() []HelpData {
 		s.enter(a.Name, a.Root.describe())
 	}
 
-	return append([]HelpData{s.helpData()}, a.pagesUnder(a.Name, a.nodes(), false)...)
+	return append([]HelpData{s.helpData()}, a.pagesUnder(nil, a.nodes(), false)...)
 }
 
-func (a *App) pagesUnder(path string, nodes Commands, hidden bool) []HelpData {
+// pagesUnder returns the pages of nodes, which are under the groups in trail.
+func (a *App) pagesUnder(trail []nodeInfo, nodes Commands, hidden bool) []HelpData {
 	var pages []HelpData
 
 	for _, node := range nodes {
 		info := node.describe()
 		s := a.newSession(Invocation{})
-		s.enter(path+" "+info.name, info)
+
+		// Entering each group puts its shared flags in scope.
+		below := append(slices.Clip(trail), info)
+		for _, group := range below {
+			s.enter(s.path+" "+group.name, group)
+		}
 
 		page := s.helpData()
 		page.Hidden = hidden || info.hidden
-		pages = append(append(pages, page), a.pagesUnder(page.Path, info.children, page.Hidden)...)
+		pages = append(append(pages, page), a.pagesUnder(below, info.children, page.Hidden)...)
 	}
 
 	return pages
