@@ -77,6 +77,8 @@ environment or config never causes a warning, and `-qq` hides the warnings. A pr
 was typed, as in `--at-least "x" is not a whole number`. `App.Check` reports a name that clashes with another flag, and an
 empty alias. Completion offers aliases.
 
+![harbor share warns about a renamed and a deprecated flag, asks for a password with the user, and needs a place to send to](images/share.gif)
+
 `b.Exclusive` rejects a command line that uses more than one of the flags. `b.Together("user", "password")` demands all
 of them or none, and `b.AtLeastOne("file", "url")` demands one or more. For the last two, a value from the environment
 or config counts, as it does for `.Required()`, but a default doesn't. `Exclusive` looks only at the command line. A
