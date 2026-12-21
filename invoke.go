@@ -3,6 +3,7 @@ package sealeye
 import (
 	"context"
 	"io"
+	"slices"
 )
 
 // Outcome is how one run ended.
@@ -71,7 +72,7 @@ func (s *session) execute(ctx context.Context, streams *IO) (any, error) {
 		return nil, err
 	}
 
-	for _, warning := range s.deprecated {
+	for _, warning := range slices.Concat(s.deprecated, s.flagWarnings()) {
 		streams.Warn("%s", warning)
 	}
 

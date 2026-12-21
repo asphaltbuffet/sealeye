@@ -91,6 +91,8 @@ func (s *session) resolve() (any, error) {
 		}
 	}
 
+	problems = append(problems, relationProblems(b, readConfig)...)
+
 	if len(problems) > 0 {
 		return nil, &UsageError{Problems: problems}
 	}
@@ -221,7 +223,7 @@ func (f *FlagSpec) fillGiven() string {
 		total := f.uses
 
 		if len(texts) > 0 {
-			if problem := f.fill(f.label(), texts, ""); problem != "" {
+			if problem := f.fill(f.typedLabel(), texts, ""); problem != "" {
 				return problem
 			}
 
@@ -231,7 +233,7 @@ func (f *FlagSpec) fillGiven() string {
 		texts = []string{strconv.Itoa(total)}
 	}
 
-	return f.fill(f.label(), texts, "")
+	return f.fill(f.typedLabel(), texts, "")
 }
 
 // fill stores texts in the field and checks them. It returns a problem, or "".
@@ -267,4 +269,80 @@ func isNumber(text string) bool {
 	_, err := strconv.ParseFloat(text, 64)
 
 	return err == nil && strings.ContainsAny(text, "0123456789")
+}
+
+// flagWarnings lists the warnings for flags that the command line used by a
+// deprecated name or in a deprecated way. A value from the environment or config
+// never causes one.
+func (s *session) flagWarnings() []string {
+	var warnings []string
+
+	for _, f := range s.call.binder.flags {
+		if !f.given {
+			continue
+		}
+
+		if f.deprecated != "" {
+			warnings = append(warnings, fmt.Sprintf("flag %s is deprecated: %s", f.label(), f.deprecated))
+		}
+
+		for _, name := range f.called {
+			if slices.Contains(f.olds, name) {
+				warnings = append(warnings, fmt.Sprintf("flag --%s is now %s", name, f.label()))
+			}
+		}
+	}
+
+	return warnings
+}
+
+// relationProblems reports broken Together and AtLeastOne sets. Like Required, a
+// set that has a flag with a config key waits until the config has been read.
+func relationProblems(b *Binder, readConfig bool) []string {
+	var problems []string
+
+	count := func(names []string) (int, []string, bool) {
+		set, waiting := 0, false
+
+		var labels []string
+
+		for _, name := range names {
+			f := b.find(name)
+			if f == nil {
+				continue
+			}
+
+			labels = append(labels, f.label())
+			waiting = waiting || !readConfig && f.config != ""
+
+			if f.set {
+				set++
+			}
+		}
+
+		return set, labels, waiting
+	}
+
+	for _, names := range b.together {
+		if set, labels, waiting := count(names); set > 0 && set < len(labels) && !waiting {
+			problems = append(problems, joinLabels(labels, "and")+" must be used together")
+		}
+	}
+
+	for _, names := range b.atLeast {
+		if set, labels, waiting := count(names); set == 0 && !waiting {
+			problems = append(problems, "at least one of "+joinLabels(labels, "and")+" is required")
+		}
+	}
+
+	return problems
+}
+
+// joinLabels writes labels as "--a, --b and --c".
+func joinLabels(labels []string, last string) string {
+	if n := len(labels); n > 1 {
+		return strings.Join(labels[:n-1], ", ") + " " + last + " " + labels[n-1]
+	}
+
+	return strings.Join(labels, "")
 }

@@ -197,6 +197,11 @@ func (p *manPage) command(d HelpData, section string) {
 	p.entries(d.Args, HelpEntry.plainName)
 	p.entries(d.Flags, HelpEntry.flagName)
 
+	if lines := relationLines(d); len(lines) > 0 {
+		paragraph("Flag rules:")
+		p.literal(lines)
+	}
+
 	if len(d.Examples) > 0 {
 		paragraph("Examples:")
 		p.literal(d.Examples)

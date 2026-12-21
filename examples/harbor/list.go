@@ -57,9 +57,10 @@ func newList() *sealeye.Command[listInput, sightingList] {
 			in.Min = 1
 			b.Flag(&in.Species, "species", "s", "only this species", sealeye.OneOf(allSpecies()...)).
 				Env("HARBOR_SPECIES").
-				Config("list.species")
+				Config("list.species").
+				Renamed("kind")
 			b.Flag(&in.Sites, "site", "", "only this site; can be repeated", sealeye.Each(sealeye.OneOf(allSites()...)))
-			b.Flag(&in.Min, "min", "m", "only sightings of at least this many seals", sealeye.Min(1))
+			b.Flag(&in.Min, "min", "m", "only sightings of at least this many seals", sealeye.Min(1)).Alias("at-least")
 			b.Flag(&in.Date, "date", "", "only this day").
 				Placeholder("DATE").
 				Suggest(func(context.Context, *sealeye.IO) ([]sealeye.Suggestion, error) { return daysAt(in.Sites), nil })

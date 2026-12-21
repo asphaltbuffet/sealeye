@@ -47,6 +47,8 @@ type fullInput struct {
 	Timeout time.Duration
 	Verbose int
 	Secret  string
+
+	Format, Style, Old, Look, User, Password, File, URL string
 }
 
 func fullApp() *sealeye.App {
@@ -63,6 +65,17 @@ func fullApp() *sealeye.App {
 			b.Flag(&in.Tags, "tag", "", "tags").Env("DEMO_TAG", "TAG")
 			b.Flag(&in.Timeout, "timeout", "", "").Required()
 			b.Flag(&in.Secret, "secret", "", "a secret flag").Hidden()
+			b.Flag(&in.Format, "format", "", "output format").Alias("fmt")
+			b.Flag(&in.Style, "style", "", "output style").Renamed("look")
+			b.Flag(&in.Old, "old", "", "the old way").Deprecated("use --format")
+			b.Flag(&in.User, "user", "", "")
+			b.Flag(&in.Password, "password", "", "")
+			b.Flag(&in.File, "file", "", "")
+			b.Flag(&in.URL, "url", "", "")
+			b.Flag(&in.Look, "hidden-look", "", "").Hidden()
+			b.Exclusive("format", "style", "secret")
+			b.Together("user", "password")
+			b.AtLeastOne("file", "url")
 		},
 		Run: func(context.Context, *sealeye.IO, fullInput) (sealeye.None, error) { return sealeye.None{}, nil },
 	}, &sealeye.Command[sealeye.None, sealeye.None]{Name: "ghost", Hidden: true, Run: runNone})
