@@ -55,5 +55,6 @@ Deferred work is filed as an issue, never left as a TODO in code. Write N/A if n
 - [ ] Title follows conventional commits (`feat:`, `fix:`, `docs:`, `refactor:`, `test:`, `build:`, `ci:`, `chore:`)
 - [ ] `just dev` passes
 - [ ] `changie new` fragment added, or not needed because: <!-- e.g. docs-only, test-only, CI-only -->
+- [ ] Ran `just gifs` and committed `docs/images`, or harbor's help pages, output and flags are unchanged
 - [ ] README.md, `docs/`, `GLOSSARY.md` and ADRs updated where behaviour or terminology changed (or N/A)
 - [ ] Deferred work tracked as GitHub issues, not TODOs
