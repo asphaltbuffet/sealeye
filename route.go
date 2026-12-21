@@ -3,6 +3,7 @@ package sealeye
 import (
 	"fmt"
 	"slices"
+	"strconv"
 	"sync"
 )
 
@@ -118,9 +119,7 @@ func (s *session) unknownCommand(name string) {
 		}
 	}
 
-	if near := nearest(name, names); near != "" {
-		problem += fmt.Sprintf(" (did you mean %q?)", near)
-	}
+	problem += didYouMean(name, names, strconv.Quote)
 
 	s.parser.problems = append(s.parser.problems, problem)
 }

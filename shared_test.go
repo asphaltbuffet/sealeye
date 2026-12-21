@@ -380,7 +380,9 @@ func TestSharedFlagsHaveRulesAndSuggestions(t *testing.T) {
 		Name: "demo", Config: noFile(),
 		Shared: sealeye.Share(func(b *sealeye.Binder, in *Level) {
 			b.Flag(&in.N, "level", "", "", sealeye.Range(1, 3)).
-				Suggest(func(context.Context, *sealeye.IO) ([]string, error) { return []string{"1", "2"}, nil })
+				Suggest(func(context.Context, *sealeye.IO) ([]sealeye.Suggestion, error) {
+					return []sealeye.Suggestion{{Value: "1"}, {Value: "2"}}, nil
+				})
 		}),
 		Commands: sealeye.Commands{command("do", func(*sealeye.Binder, *input) {})},
 	}

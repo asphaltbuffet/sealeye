@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"fmt"
 	"io"
 	"slices"
 	"strconv"
@@ -61,7 +62,7 @@ func newList() *sealeye.Command[listInput, sightingList] {
 			b.Flag(&in.Min, "min", "m", "only sightings of at least this many seals", sealeye.Min(1))
 			b.Flag(&in.Date, "date", "", "only this day").
 				Placeholder("DATE").
-				Suggest(func(context.Context, *sealeye.IO) ([]string, error) { return daysAt(in.Sites), nil })
+				Suggest(func(context.Context, *sealeye.IO) ([]sealeye.Suggestion, error) { return daysAt(in.Sites), nil })
 			in.Header = true
 			b.Flag(&in.Header, "header", "", "print the column names").Negatable()
 		},
@@ -89,12 +90,26 @@ func list(_ context.Context, io *sealeye.IO, in listInput) (sightingList, error)
 
 // daysAt returns the days with a sighting at one of the sites, or at any site if
 // none is given.
-func daysAt(sites []string) []string {
-	var days []string
+func daysAt(sites []string) []sealeye.Suggestion {
+	var days []sealeye.Suggestion
+
+	counts := map[string]int{}
 
 	for _, s := range allSightings() {
-		if (len(sites) == 0 || slices.Contains(sites, s.Site)) && !slices.Contains(days, s.Date) {
-			days = append(days, s.Date)
+		if len(sites) != 0 && !slices.Contains(sites, s.Site) {
+			continue
+		}
+
+		if counts[s.Date]++; counts[s.Date] == 1 {
+			days = append(days, sealeye.Suggestion{Value: s.Date})
+		}
+	}
+
+	for i, d := range days {
+		days[i].Help = fmt.Sprintf("%d sightings", counts[d.Value])
+
+		if counts[d.Value] == 1 {
+			days[i].Help = "1 sighting"
 		}
 	}
 

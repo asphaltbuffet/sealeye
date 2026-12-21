@@ -16,15 +16,18 @@ func main() {
 			Name: "pick",
 			Input: func(b *sealeye.Binder, in *input) {
 				b.Flag(&in.Site, "site", "", "a site: where").Suggest(
-					func(context.Context, *sealeye.IO) ([]string, error) {
-						return []string{"north-pier", "kelp point", "a:b", "$(touch pwned)", "w'$(touch pwned)'w"}, nil
+					func(context.Context, *sealeye.IO) ([]sealeye.Suggestion, error) {
+						return []sealeye.Suggestion{
+							{Value: "north-pier", Help: "the main pier"}, {Value: "kelp point"}, {Value: "a:b"},
+							{Value: "$(touch pwned)"}, {Value: "w'$(touch pwned)'w"},
+						}, nil
 					})
 				b.Flag(&in.Name, "name", "", "a name")
 				b.Flag(new(string), "noisy", "", "").Suggest(
-					func(context.Context, *sealeye.IO) ([]string, error) {
+					func(context.Context, *sealeye.IO) ([]sealeye.Suggestion, error) {
 						fmt.Println("leak me")
 
-						return []string{"value"}, nil
+						return []sealeye.Suggestion{{Value: "value"}}, nil
 					})
 				b.Flag(&in.File, "file", "", "a file").Files()
 			},

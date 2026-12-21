@@ -214,9 +214,7 @@ func (p *parser) unknownFlag(label string) {
 			}
 		}
 
-		if near := nearest(name, names); near != "" {
-			problem += fmt.Sprintf(" (did you mean --%s?)", near)
-		}
+		problem += didYouMean(name, names, func(name string) string { return "--" + name })
 	}
 
 	p.problems = append(p.problems, problem)

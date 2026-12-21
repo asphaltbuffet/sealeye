@@ -8,9 +8,13 @@ import (
 	"strings"
 )
 
+// Suggestion is a value that a shell may offer. Zsh and fish show Help beside it;
+// bash offers the value alone. An empty Help shows nothing.
+type Suggestion struct{ Value, Help string }
+
 // SuggestFunc returns values that a shell may offer for a flag or argument. See
 // [FlagSpec.Suggest].
-type SuggestFunc func(ctx context.Context, io *IO) ([]string, error)
+type SuggestFunc func(ctx context.Context, io *IO) ([]Suggestion, error)
 
 // completion is what a shell may offer for an unfinished word.
 type completion struct {
@@ -212,7 +216,11 @@ func (s *session) fillSoFar() {
 }
 
 func (f field) completion(ctx context.Context, streams *IO, label, prefix string) (completion, error) {
-	values := f.choices
+	var values []Suggestion
+
+	for _, choice := range f.choices {
+		values = append(values, Suggestion{Value: choice})
+	}
 
 	switch {
 	case f.files:
@@ -227,16 +235,20 @@ func (f field) completion(ctx context.Context, streams *IO, label, prefix string
 			return completion{}, fmt.Errorf("suggesting values for %s: %w", label, err)
 		}
 	case len(values) == 0 && f.isBool():
-		values = []string{"true", "false"}
+		values = []Suggestion{{Value: "true"}, {Value: "false"}}
 	}
 
 	found := completion{prefix: prefix}
 
-	for _, value := range values {
-		if !strings.ContainsAny(value, "\n\r\t") { // the shells' answers are lines with tabs
-			found.candidates = append(found.candidates, candidate{value: prefix + value})
+	for _, s := range values {
+		if !strings.ContainsAny(s.Value, "\n\r\t") { // the shells' answers are lines with tabs
+			found.candidates = append(found.candidates, candidate{value: prefix + s.Value, help: shellHelp(s.Help)})
 		}
 	}
 
 	return found, nil
 }
+
+// shellHelp puts a description on one line, with single spaces: the shells' answers are
+// lines, and zsh and fish split them at tabs.
+func shellHelp(text string) string { return strings.Join(strings.Fields(text), " ") }

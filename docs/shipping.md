@@ -34,10 +34,13 @@ of `OneOf`. For values that are only known at run time, add `Suggest`:
 ```go
 b.Flag(&in.Date, "date", "", "only this day").
 	Placeholder("DATE").
-	Suggest(func(context.Context, *sealeye.IO) ([]string, error) { return daysAt(in.Sites), nil })
+	Suggest(func(context.Context, *sealeye.IO) ([]sealeye.Suggestion, error) { return daysAt(in.Sites), nil })
 ```
 
 `in` holds what is on the line so far. After `--site sandbar`, Tab offers only the days with a sighting there.
+Each `sealeye.Suggestion` has a `Value` and an optional `Help`. Zsh and fish show `Help` beside the value, and bash offers the value alone.
+
+![Pressing Tab after harbor list --date offers the days with a sighting count, then fewer after --site sandbar](images/complete.gif)
 
 Tab opens the config file only if a `Suggest` function asks for it with `io.Source()`. It offers file names only for
 flags and arguments marked with `.Files()`.
