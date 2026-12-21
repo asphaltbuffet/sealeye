@@ -9,6 +9,7 @@ Usage:
 Sightings:
   list         list past sightings
   log          pretend to log a sighting
+  share        pretend to share the sightings
   survey       count the seals at every site
 
 Available Commands:

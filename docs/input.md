@@ -68,7 +68,9 @@ the manual page. `App.Check` rejects a placeholder on a boolean or counting flag
 A flag can have more names. `.Alias("colour")` adds one that help lists beside the first. `.Renamed("old")` keeps a
 former name working: using it prints `warning: flag --old is now --new`, and help and completion leave it out.
 `.Deprecated(text)` warns with `warning: flag --name is deprecated: text` when the command line uses the flag, and
-completion stops offering it. Harbor's `list` renamed `--species` from `--kind` and gives `--min` the alias `--at-least`.
+completion stops offering it. Harbor's `list` renamed `--species` from `--kind` and gives `--min` the alias `--at-least`. Its `share` command shows all of it:
+`--to` is an alias, `--url` is the old name of `--webhook`, `--insecure` is deprecated, `--user` and `--password` go
+together, and one of `--email` and `--webhook` is required.
 
 Every name fills the same field, so `Exclusive`, `Together` and `AtLeastOne` treat them as one flag. A value from the
 environment or config never causes a warning, and `-qq` hides the warnings. A problem with a value names the flag as it

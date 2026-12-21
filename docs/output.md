@@ -100,7 +100,7 @@ work in an app and in a group, and appear in the order you declare them. Command
 <!-- harbor: main.go -->
 ```go
 Commands: sealeye.Commands{
-	sealeye.Section("Sightings", newList(), newSurvey(), newLog()),
+	sealeye.Section("Sightings", newList(), newSurvey(), newLog(), newShare()),
 	newCharts(),
 	newLogin(),
 },
