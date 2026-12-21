@@ -185,6 +185,10 @@ func (p *parser) use(f *FlagSpec, value string, hasValue bool, tokens []string, 
 func (p *parser) negate(f *FlagSpec, name string, hasValue bool) {
 	f.given = true
 
+	if base := strings.TrimPrefix(name, "no-"); !slices.Contains(f.called, base) {
+		f.called = append(f.called, base)
+	}
+
 	if hasValue {
 		p.problems = append(p.problems, "--"+name+" takes no value")
 		f.broken = true

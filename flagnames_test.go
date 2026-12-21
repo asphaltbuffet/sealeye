@@ -324,3 +324,13 @@ func TestHelpDataCarriesFlagNamesAndRelationships(t *testing.T) {
 		t.Errorf("at least one = %q, want %q", got.AtLeastOne, want)
 	}
 }
+
+func TestRenamedNegatableFlagWarnsInItsNegativeForm(t *testing.T) {
+	t.Parallel()
+
+	app := oneCommand(func(b *sealeye.Binder, in *struct{ Header bool }) {
+		b.Flag(&in.Header, "header", "", "").Negatable().Renamed("titles")
+	})
+
+	invoke(t, app, args("do --no-titles")).want(t, 0, "done\n", "warning: flag --titles is now --header\n")
+}
