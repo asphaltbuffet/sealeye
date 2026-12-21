@@ -227,7 +227,7 @@ func (p *parser) flagNames() []string {
 				continue
 			}
 
-			for _, name := range slices.Concat([]string{f.name}, f.aliases) {
+			for _, name := range f.shownNames() {
 				names = append(names, name)
 				if f.negatable {
 					names = append(names, "no-"+name)

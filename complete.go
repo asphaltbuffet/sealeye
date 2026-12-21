@@ -147,7 +147,7 @@ func candidates(prefix string, entries []HelpEntry) []candidate {
 		help, _, _ := strings.Cut(e.Help, "\n")
 		help = strings.ReplaceAll(help, "\t", " ")
 
-		for _, name := range append([]string{e.Name}, e.Aliases...) {
+		for _, name := range e.names() {
 			found = append(found, candidate{value: prefix + name, help: help})
 
 			if e.Negatable {

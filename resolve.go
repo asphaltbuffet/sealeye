@@ -193,18 +193,21 @@ func (s *session) fillFlags(b *Binder) []string {
 		}
 	}
 
-	for _, names := range b.exclusive {
+	for _, r := range b.relations {
+		if r.kind != kindExclusive {
+			continue
+		}
+
 		var used []string
 
-		for _, name := range names {
+		for _, name := range r.names {
 			if f := b.find(name); f != nil && f.given {
 				used = append(used, f.label())
 			}
 		}
 
-		if n := len(used); n > 1 {
-			problems = append(problems,
-				strings.Join(used[:n-1], ", ")+" and "+used[n-1]+" cannot be used together")
+		if len(used) > 1 {
+			problems = append(problems, joinLabels(used)+" cannot be used together")
 		}
 	}
 
@@ -323,15 +326,15 @@ func relationProblems(b *Binder, readConfig bool) []string {
 		return set, labels, waiting
 	}
 
-	for _, names := range b.together {
-		if set, labels, waiting := count(names); set > 0 && set < len(labels) && !waiting {
-			problems = append(problems, joinLabels(labels, "and")+" must be used together")
-		}
-	}
+	for _, r := range b.relations {
+		set, labels, waiting := count(r.names)
 
-	for _, names := range b.atLeast {
-		if set, labels, waiting := count(names); set == 0 && !waiting {
-			problems = append(problems, "at least one of "+joinLabels(labels, "and")+" is required")
+		switch {
+		case waiting:
+		case r.kind == kindTogether && set > 0 && set < len(labels):
+			problems = append(problems, joinLabels(labels)+" must be used together")
+		case r.kind == kindAtLeastOne && set == 0:
+			problems = append(problems, "at least one of "+joinLabels(labels)+" is required")
 		}
 	}
 
@@ -339,9 +342,9 @@ func relationProblems(b *Binder, readConfig bool) []string {
 }
 
 // joinLabels writes labels as "--a, --b and --c".
-func joinLabels(labels []string, last string) string {
+func joinLabels(labels []string) string {
 	if n := len(labels); n > 1 {
-		return strings.Join(labels[:n-1], ", ") + " " + last + " " + labels[n-1]
+		return strings.Join(labels[:n-1], ", ") + " and " + labels[n-1]
 	}
 
 	return strings.Join(labels, "")

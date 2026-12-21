@@ -134,21 +134,14 @@ func (c *checker) command(path string, info nodeInfo, shared scope) {
 
 // relations checks the flag names in Exclusive, Together and AtLeastOne.
 func (c *checker) relations(path string, b *Binder) {
-	kinds := []struct {
-		name string
-		sets [][]string
-	}{{"Exclusive", b.exclusive}, {"Together", b.together}, {"AtLeastOne", b.atLeast}}
+	for _, r := range b.relations {
+		if len(r.names) < 2 && r.kind != kindExclusive {
+			c.addf(path, "%s needs at least two flags", r.kind)
+		}
 
-	for _, kind := range kinds {
-		for _, names := range kind.sets {
-			if len(names) < 2 && kind.name != "Exclusive" {
-				c.addf(path, "%s needs at least two flags", kind.name)
-			}
-
-			for _, name := range names {
-				if b.find(name) == nil {
-					c.addf(path, "%s names unknown flag --%s", kind.name, name)
-				}
+		for _, name := range r.names {
+			if b.find(name) == nil {
+				c.addf(path, "%s names unknown flag --%s", r.kind, name)
 			}
 		}
 	}
@@ -238,15 +231,23 @@ func (c *checker) negatives(path string, flags, taken []*FlagSpec) {
 	byName := map[string]*FlagSpec{}
 
 	for _, f := range all {
-		if byName[f.name] == nil {
-			byName[f.name] = f
+		for _, name := range f.longNames() {
+			if byName[name] == nil {
+				byName[name] = f
+			}
 		}
 	}
 
 	for _, f := range all {
-		g := byName["no-"+f.name]
-		if f.negatable && g != nil && (slices.Contains(flags, f) || slices.Contains(flags, g)) {
-			c.addf(path, "flag %s clashes with the negative form of %s", g.label(), f.label())
+		if !f.negatable {
+			continue
+		}
+
+		for _, name := range f.longNames() {
+			g := byName["no-"+name]
+			if g != nil && (slices.Contains(flags, f) || slices.Contains(flags, g)) {
+				c.addf(path, "flag --no-%s clashes with the negative form of --%s", name, name)
+			}
 		}
 	}
 }

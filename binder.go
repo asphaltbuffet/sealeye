@@ -13,9 +13,23 @@ import (
 type Binder struct {
 	flags     []*FlagSpec
 	forms     []form
-	exclusive [][]string
-	together  [][]string
-	atLeast   [][]string
+	relations []relation
+}
+
+// relationKind says how the flags of a relation depend on each other. Its value
+// is the name of the method that declares it.
+type relationKind string
+
+const (
+	kindExclusive  relationKind = "Exclusive"
+	kindTogether   relationKind = "Together"
+	kindAtLeastOne relationKind = "AtLeastOne"
+)
+
+// relation is a set of flags, by name, that depend on each other.
+type relation struct {
+	kind  relationKind
+	names []string
 }
 
 // field is a typed place for a value, with its rules and default.
@@ -94,19 +108,19 @@ func (b *Binder) Count(p *int, name, short, help string) *FlagSpec {
 // Exclusive declares that at most one of the named flags may be used on one
 // command line.
 func (b *Binder) Exclusive(names ...string) {
-	b.exclusive = append(b.exclusive, names)
+	b.relations = append(b.relations, relation{kindExclusive, names})
 }
 
 // Together declares that either all of the named flags are set or none is. A value
 // from the environment or config counts, a default doesn't.
 func (b *Binder) Together(names ...string) {
-	b.together = append(b.together, names)
+	b.relations = append(b.relations, relation{kindTogether, names})
 }
 
 // AtLeastOne declares that one or more of the named flags must be set. A value
 // from the environment or config counts, a default doesn't.
 func (b *Binder) AtLeastOne(names ...string) {
-	b.atLeast = append(b.atLeast, names)
+	b.relations = append(b.relations, relation{kindAtLeastOne, names})
 }
 
 // Form declares the arguments the command takes. Call it once for each accepted
@@ -291,6 +305,12 @@ func (f *FlagSpec) typedLabel() string {
 // hasName reports whether name is the flag's long name, an alias or an old name.
 func (f *FlagSpec) hasName(name string) bool {
 	return name == f.name || slices.Contains(f.aliases, name) || slices.Contains(f.olds, name)
+}
+
+// shownNames lists the long names that help and completion offer: the name and
+// the aliases.
+func (f *FlagSpec) shownNames() []string {
+	return slices.Concat([]string{f.name}, f.aliases)
 }
 
 // longNames lists every long name that the flag answers to.

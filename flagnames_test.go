@@ -334,3 +334,29 @@ func TestRenamedNegatableFlagWarnsInItsNegativeForm(t *testing.T) {
 
 	invoke(t, app, args("do --no-titles")).want(t, 0, "done\n", "warning: flag --titles is now --header\n")
 }
+
+func TestCheckReportsAliasClashingWithANegativeForm(t *testing.T) {
+	t.Parallel()
+
+	tests := map[string]*sealeye.App{
+		"alias of another flag": oneCommand(func(b *sealeye.Binder, in *values) {
+			b.Flag(&in.Bools[0], "header", "", "").Negatable()
+			b.Flag(&in.A, "other", "", "").Alias("no-header")
+		}),
+		"alias of a negatable flag": oneCommand(func(b *sealeye.Binder, in *values) {
+			b.Flag(&in.Bools[0], "header", "", "").Negatable().Alias("titles")
+			b.Flag(&in.A, "no-titles", "", "")
+		}),
+	}
+
+	for name, app := range tests {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			errs := app.Check()
+			if len(errs) != 1 || !strings.Contains(errs[0].Error(), "clashes with the negative form of") {
+				t.Errorf("got %v", errs)
+			}
+		})
+	}
+}

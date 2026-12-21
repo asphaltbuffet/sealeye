@@ -182,11 +182,14 @@ func (p *helpPage) rows(entries []HelpEntry, name func(HelpEntry) entryName, wid
 	return lines
 }
 
+// names lists the long names of a flag: the name and the aliases.
+func (e HelpEntry) names() []string { return slices.Concat([]string{e.Name}, e.Aliases) }
+
 func (e HelpEntry) plainName() entryName { return entryName{name: e.Name} }
 
 func (e HelpEntry) flagName() entryName {
 	longs := []string{}
-	for _, name := range append([]string{e.Name}, e.Aliases...) {
+	for _, name := range e.names() {
 		if e.Negatable {
 			name = "[no-]" + name
 		}
@@ -359,8 +362,7 @@ func (s *session) helpData() HelpData {
 		}
 
 		d.Flags = flagEntries(s.call.binder.flags)
-		relations := s.call.binder.visibleRelations()
-		d.Exclusive, d.Together, d.AtLeastOne = relations[0], relations[1], relations[2]
+		s.call.binder.showRelations(&d)
 	}
 
 	// The root command's page is also the app's page.
@@ -518,30 +520,26 @@ func commandLists(layout Commands) ([]HelpEntry, []HelpSection) {
 	return commandEntries(loose), sections
 }
 
-// visibleRelations returns the sets of flags in Exclusive, Together and
-// AtLeastOne, as help shows them: by name, without hidden flags.
-func (b *Binder) visibleRelations() [3][][]string {
-	visible := func(sets [][]string) [][]string {
-		var found [][]string
+// showRelations puts the sets of flags of Exclusive, Together and AtLeastOne in d,
+// as help shows them: by name, without hidden flags.
+func (b *Binder) showRelations(d *HelpData) {
+	into := map[relationKind]*[][]string{
+		kindExclusive: &d.Exclusive, kindTogether: &d.Together, kindAtLeastOne: &d.AtLeastOne,
+	}
 
-		for _, names := range sets {
-			var shown []string
+	for _, r := range b.relations {
+		var shown []string
 
-			for _, name := range names {
-				if f := b.find(name); f != nil && !f.hidden {
-					shown = append(shown, f.name)
-				}
-			}
-
-			if len(shown) > 1 {
-				found = append(found, shown)
+		for _, name := range r.names {
+			if f := b.find(name); f != nil && !f.hidden {
+				shown = append(shown, f.name)
 			}
 		}
 
-		return found
+		if len(shown) > 1 {
+			*into[r.kind] = append(*into[r.kind], shown)
+		}
 	}
-
-	return [3][][]string{visible(b.exclusive), visible(b.together), visible(b.atLeast)}
 }
 
 // relationLines describes the relationships between flags, one line each.
