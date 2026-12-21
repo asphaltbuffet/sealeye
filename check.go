@@ -184,7 +184,34 @@ func (c *checker) flags(path string, flags, taken []*FlagSpec) {
 			short[f.short] = f
 		}
 
+		if f.negatable && !f.isBool() {
+			c.addf(path, "flag %s is negatable but not boolean", f.label())
+		}
+
 		c.field(path, "flag "+f.label(), f.label(), f.field)
+	}
+
+	c.negatives(path, flags, taken)
+}
+
+// negatives reports a declared flag named like the negative form of another.
+// At least one of the two is among flags; the taken ones were checked where
+// they were declared.
+func (c *checker) negatives(path string, flags, taken []*FlagSpec) {
+	all := slices.Concat(taken, flags)
+	byName := map[string]*FlagSpec{}
+
+	for _, f := range all {
+		if byName[f.name] == nil {
+			byName[f.name] = f
+		}
+	}
+
+	for _, f := range all {
+		g := byName["no-"+f.name]
+		if f.negatable && g != nil && (slices.Contains(flags, f) || slices.Contains(flags, g)) {
+			c.addf(path, "flag %s clashes with the negative form of %s", g.label(), f.label())
+		}
 	}
 }
 

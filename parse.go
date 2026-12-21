@@ -32,10 +32,24 @@ func (p *parser) isFlag(token string) bool {
 	return true
 }
 
+// long finds the flag with a long name, or the negatable flag whose negative
+// form it is.
 func (p *parser) long(name string) *FlagSpec {
+	if name == "" {
+		return nil
+	}
+
 	for _, b := range p.binders {
-		if f := b.find(name); f != nil && name != "" {
+		if f := b.find(name); f != nil {
 			return f
+		}
+	}
+
+	if base, ok := strings.CutPrefix(name, "no-"); ok {
+		for _, b := range p.binders {
+			if f := b.find(base); f != nil && f.negatable {
+				return f
+			}
 		}
 	}
 
@@ -100,6 +114,12 @@ func (p *parser) flag(tokens []string, i int) int {
 			return i
 		}
 
+		if name != f.name {
+			p.negate(f, name, hasValue)
+
+			return i
+		}
+
 		return p.use(f, value, hasValue, tokens, i)
 	}
 
@@ -153,6 +173,20 @@ func (p *parser) use(f *FlagSpec, value string, hasValue bool, tokens []string, 
 	return i
 }
 
+// negate records a use of f's negative form, which takes no value.
+func (p *parser) negate(f *FlagSpec, name string, hasValue bool) {
+	f.given = true
+
+	if hasValue {
+		p.problems = append(p.problems, "--"+name+" takes no value")
+		f.broken = true
+
+		return
+	}
+
+	f.texts = append(f.texts, "false")
+}
+
 func (p *parser) unknownFlag(label string) {
 	p.unknown = true
 
@@ -169,8 +203,13 @@ func (p *parser) unknownFlag(label string) {
 
 		for _, b := range p.binders {
 			for _, f := range b.flags {
-				if !f.hidden {
-					names = append(names, f.name)
+				if f.hidden {
+					continue
+				}
+
+				names = append(names, f.name)
+				if f.negatable {
+					names = append(names, "no-"+f.name)
 				}
 			}
 		}

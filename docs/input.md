@@ -32,11 +32,25 @@ with an `UnmarshalText` method. The value that a field already has is its defaul
 | A flag that can be repeated | a slice field |
 | A flag that may be absent, which differs from zero | a pointer field |
 | A flag that counts its uses, such as `-vvv` | `b.Count` |
+| A boolean that `--no-name` turns off, shown as `--[no-]name` | `.Negatable()` |
 | A flag that must be set | `.Required()` |
 | Flags that can't be used together | `b.Exclusive("one", "other")` |
 | An argument that may be left out | `.Optional()` |
 | An argument that takes one or more values | `sealeye.Args`, which comes last |
 | A command that accepts different numbers of arguments | one `b.Form` for each number |
+
+A negatable flag takes both forms. The last one on the line wins. Harbor's `list` prints column names unless you
+give it `--no-header`:
+
+<!-- harbor: list.go -->
+```go
+in.Header = true
+b.Flag(&in.Header, "header", "", "print the column names").Negatable()
+```
+
+Help shows it as `--[no-]header`. The negative form takes no value, so `--no-header=false` is a usage error.
+`App.Check` rejects `.Negatable()` on a flag that isn't boolean, and a declared `--no-header` beside a negatable
+`--header`.
 
 `Input` runs often, also for help and completion. It must do nothing but declare.
 

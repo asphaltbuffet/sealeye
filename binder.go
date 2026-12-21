@@ -37,6 +37,7 @@ type FlagSpec struct {
 	required          bool
 	hidden            bool
 	count             bool
+	negatable         bool         // --no-name turns it off
 	share             *SharedFlags // the shared flags that declared it; nil for a command's own
 
 	given  bool // used on the command line
@@ -121,6 +122,14 @@ func (f *FlagSpec) Required() *FlagSpec {
 // Hidden leaves the flag out of help.
 func (f *FlagSpec) Hidden() *FlagSpec {
 	f.hidden = true
+
+	return f
+}
+
+// Negatable lets a boolean flag be turned off with --no-name as well as
+// --name=false. If both forms are used, the last one wins.
+func (f *FlagSpec) Negatable() *FlagSpec {
+	f.negatable = true
 
 	return f
 }

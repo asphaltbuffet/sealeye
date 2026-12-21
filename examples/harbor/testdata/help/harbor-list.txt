@@ -9,9 +9,11 @@ Aliases:
 Examples:
   harbor list --species grey
   harbor list --site sandbar --site fog-rock --json
+  harbor list --no-header
 
 Flags:
       --date string          only this day
+      --[no-]header          print the column names (default true)
       --logbook string       the file of sightings (default harbor.log) [$HARBOR_LOGBOOK]
   -m, --min int              only sightings of at least this many seals (default 1)
       --site strings         only this site; can be repeated (north-pier, sandbar, kelp-point, fog-rock)

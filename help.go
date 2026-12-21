@@ -29,14 +29,15 @@ type HelpData struct {
 
 // HelpEntry describes one command, argument or flag.
 type HelpEntry struct {
-	Name     string // without dashes
-	Short    string // a flag's one-character name
-	Type     string // a flag's value, such as "string"; empty if it takes none
-	Help     string
-	Default  string
-	Required bool
-	Choices  []string
-	Env      []string
+	Name      string // without dashes
+	Short     string // a flag's one-character name
+	Type      string // a flag's value, such as "string"; empty if it takes none
+	Help      string
+	Default   string
+	Required  bool
+	Choices   []string
+	Env       []string
+	Negatable bool // a flag that --no-name turns off
 }
 
 // WriteHelp writes the default help page, without colour.
@@ -151,9 +152,14 @@ func (p *helpPage) rows(entries []HelpEntry, name func(HelpEntry) entryName, wid
 func (e HelpEntry) plainName() entryName { return entryName{name: e.Name} }
 
 func (e HelpEntry) flagName() entryName {
-	n := entryName{indent: "    ", name: "--" + e.Name}
+	long := "--" + e.Name
+	if e.Negatable {
+		long = "--[no-]" + e.Name
+	}
+
+	n := entryName{indent: "    ", name: long}
 	if e.Short != "" {
-		n = entryName{name: "-" + e.Short + ", --" + e.Name}
+		n = entryName{name: "-" + e.Short + ", " + long}
 	}
 
 	if e.Type != "" {
@@ -371,6 +377,7 @@ func flagEntries(flags []*FlagSpec) []HelpEntry {
 		e := HelpEntry{
 			Name: f.name, Short: f.short, Help: f.help, Default: f.def,
 			Required: f.required, Choices: f.choices, Env: f.env,
+			Negatable: f.negatable,
 		}
 		if !f.count && !f.isBool() {
 			e.Type = typeName(f.target.Type())

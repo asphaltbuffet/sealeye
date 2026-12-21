@@ -16,10 +16,12 @@ type listInput struct {
 	Sites   []string
 	Min     int
 	Date    string
+	Header  bool
 }
 
 type sightingList struct {
 	Sightings []sighting `json:"sightings"`
+	header    bool       // print the column names; not part of the JSON
 }
 
 func (l sightingList) WriteText(w io.Writer) error {
@@ -28,7 +30,12 @@ func (l sightingList) WriteText(w io.Writer) error {
 	}
 
 	paint := sealeye.Paint(w)
-	table := sealeye.NewTable(w, "DATE", "SITE", "SPECIES", "COUNT")
+	var header []string
+	if l.header {
+		header = []string{"DATE", "SITE", "SPECIES", "COUNT"}
+	}
+
+	table := sealeye.NewTable(w, header...)
 
 	for _, s := range l.Sightings {
 		table.Row(
@@ -44,7 +51,7 @@ func newList() *sealeye.Command[listInput, sightingList] {
 		Name:     "list",
 		Aliases:  []string{"ls"},
 		Short:    "list past sightings",
-		Examples: []string{"list --species grey", "list --site sandbar --site fog-rock --json"},
+		Examples: []string{"list --species grey", "list --site sandbar --site fog-rock --json", "list --no-header"},
 		Input: func(b *sealeye.Binder, in *listInput) {
 			in.Min = 1
 			b.Flag(&in.Species, "species", "s", "only this species", sealeye.OneOf(allSpecies()...)).
@@ -54,6 +61,8 @@ func newList() *sealeye.Command[listInput, sightingList] {
 			b.Flag(&in.Min, "min", "m", "only sightings of at least this many seals", sealeye.Min(1))
 			b.Flag(&in.Date, "date", "", "only this day").
 				Suggest(func(context.Context, *sealeye.IO) ([]string, error) { return daysAt(in.Sites), nil })
+			in.Header = true
+			b.Flag(&in.Header, "header", "", "print the column names").Negatable()
 		},
 		Run: list,
 	}
@@ -74,7 +83,7 @@ func list(_ context.Context, io *sealeye.IO, in listInput) (sightingList, error)
 		io.Status("no sightings match")
 	}
 
-	return sightingList{Sightings: found}, nil
+	return sightingList{Sightings: found, header: in.Header}, nil
 }
 
 // daysAt returns the days with a sighting at one of the sites, or at any site if
