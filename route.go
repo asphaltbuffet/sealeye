@@ -32,7 +32,7 @@ type session struct {
 func (a *App) newSession(inv Invocation) *session {
 	s := &session{app: a, inv: inv, globals: a.newGlobals(), path: a.Name}
 	s.display = &display{session: s}
-	s.parser = &parser{binders: []*Binder{&s.globals.binder}}
+	s.parser = &parser{builtin: &s.globals.binder}
 	s.source = sync.OnceValues(s.openSource)
 	s.now = sync.OnceValue(s.readClock)
 	s.info = nodeInfo{name: a.Name, short: a.Short, long: a.Long, children: a.nodes(), layout: a.layout()}
@@ -107,7 +107,7 @@ func (s *session) leftover(tokens []string, isFlag bool) {
 	}
 
 	// Only the first mistake is worth reporting, but --help still counts.
-	rest := &parser{binders: s.parser.binders}
+	rest := &parser{builtin: s.parser.builtin, shared: s.parser.shared, own: s.parser.own}
 	rest.parse(tokens[1:])
 }
 
@@ -190,7 +190,7 @@ func anyAccepts(nodes Commands, label string, shares []*SharedFlags) bool {
 			return anyAccepts(info.children, label, inner)
 		}
 
-		own := parser{binders: []*Binder{info.bind(inner).binder}}
+		own := parser{own: info.bind(inner).binder}
 
 		return own.lookup(label) != nil
 	})

@@ -100,18 +100,16 @@ func (s *session) share(shared *SharedFlags) {
 	}
 
 	s.shares = append(s.shares, shared)
-	s.parser.binders = append(s.parser.binders, shared.binder())
+	s.parser.shared = append(s.parser.shared, shared.binder())
 }
 
 // adopt moves the shared flags typed before the command's name to the command,
-// which rejects those it doesn't accept. Only the command's flags remain in
-// the parser.
+// which rejects those it doesn't accept. Afterwards the parser looks flags up
+// in the built-in ones and the command's.
 func (s *session) adopt() {
 	own := s.call.binder
 
-	// Before a command is entered, the parser holds the built-in flags and then
-	// only the shared ones that are in scope.
-	for _, b := range s.parser.binders[1:] {
+	for _, b := range s.parser.shared {
 		for _, f := range b.flags {
 			if !f.given {
 				continue
@@ -128,7 +126,7 @@ func (s *session) adopt() {
 		}
 	}
 
-	s.parser.binders = []*Binder{&s.globals.binder, own}
+	s.parser.shared, s.parser.own = nil, own
 }
 
 // allShares returns the shared flags of the app and of every group in it.
