@@ -40,17 +40,13 @@ empty name.
 
 ## Choices
 
-`io.Choose` offers a numbered list and returns the item chosen:
+`io.Choose` offers a numbered list and returns the item chosen. `harbor log --pick` asks for the site this way:
 
+![harbor log --pick offers the sites and takes a number](images/choose.gif)
+
+<!-- harbor: log.go -->
 ```go
-site, err := io.Choose(ctx, "Which site?", sites, "site")
-```
-
-```console
-Which site?
-  1) north-pier
-  2) harbor-mouth
-Choose 1-2: 2
+site, err := io.Choose(ctx, "Which site?", allSites(), "site")
 ```
 
 The answer is the number or the name. If a name is itself a number, the name wins. An empty or unknown answer asks

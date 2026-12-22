@@ -20,6 +20,7 @@ type logInput struct {
 	Count   int
 	Site    string
 	Yes     bool
+	Pick    bool
 }
 
 type logResult struct {
@@ -50,7 +51,7 @@ func newLog() *sealeye.Command[logInput, logResult] {
 	return &sealeye.Command[logInput, logResult]{
 		Name:     "log",
 		Short:    "pretend to log a sighting",
-		Examples: []string{"log grey 12 --site sandbar", "log harbor 80 --yes"},
+		Examples: []string{"log grey 12 --site sandbar", "log harbor 80 --yes", "log ringed 2 --pick"},
 		Input: func(b *sealeye.Binder, in *logInput) {
 			in.Site = "north-pier"
 			b.Form(
@@ -59,12 +60,22 @@ func newLog() *sealeye.Command[logInput, logResult] {
 			)
 			b.Flag(&in.Site, "site", "", "where you saw them", sealeye.OneOf(allSites()...))
 			b.Flag(&in.Yes, "yes", "y", "don't ask about large counts")
+			b.Flag(&in.Pick, "pick", "", "choose the site from a list")
 		},
 		Run: logSighting,
 	}
 }
 
 func logSighting(ctx context.Context, io *sealeye.IO, in logInput) (logResult, error) {
+	if in.Pick {
+		site, err := io.Choose(ctx, "Which site?", allSites(), "site")
+		if err != nil {
+			return logResult{}, err
+		}
+
+		in.Site = site
+	}
+
 	result := logResult{Logged: true, Species: in.Species, Site: in.Site, Count: in.Count}
 
 	if in.Count <= manySeals {

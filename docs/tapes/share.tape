@@ -34,6 +34,13 @@ Sleep 2500ms
 Type "clear"
 Enter
 
+# A map flag: each use adds a header.
+Type "harbor share --webhook https://example.org/hook --header x-team=seals --header x-key=abc"
+Enter
+Sleep 2500ms
+Type "clear"
+Enter
+
 # At least one place to send to.
 Type "harbor share"
 Enter

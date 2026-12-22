@@ -9,6 +9,7 @@ Examples:
 
 Flags:
       --email, --to string   where to send them by email
+      --header key=value     a header to send with the webhook, as name=value; can be repeated [$HARBOR_HEADERS]
       --insecure             allow a webhook over http (deprecated: webhooks must use https)
       --max-size size        the largest attachment to send (default 10MB)
       --password string      the webhook's password [$HARBOR_PASSWORD]
