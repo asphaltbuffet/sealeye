@@ -58,7 +58,7 @@ func isList(t reflect.Type) bool {
 // setValue converts texts and stores the result in dst. texts holds one entry
 // unless dst is a list. Pointers and lists get new storage, so a default that
 // shares memory with the definition is never written to.
-func setValue(dst reflect.Value, texts []string) error {
+func setValue(dst reflect.Value, texts []string, c conv) error {
 	t := dst.Type()
 
 	switch {
@@ -67,7 +67,7 @@ func setValue(dst reflect.Value, texts []string) error {
 	case isList(t):
 		list := reflect.MakeSlice(t, len(texts), len(texts))
 		for i, text := range texts {
-			if err := setScalar(list.Index(i), text); err != nil {
+			if err := setScalar(list.Index(i), text, c); err != nil {
 				return &valueError{text: text, err: err}
 			}
 		}
@@ -84,7 +84,7 @@ func setValue(dst reflect.Value, texts []string) error {
 		target = reflect.New(t.Elem()).Elem()
 	}
 
-	if err := setScalar(target, texts[0]); err != nil {
+	if err := setScalar(target, texts[0], c); err != nil {
 		return &valueError{text: texts[0], err: err}
 	}
 
@@ -95,15 +95,26 @@ func setValue(dst reflect.Value, texts []string) error {
 	return nil
 }
 
-func setScalar(dst reflect.Value, text string) error {
+func setScalar(dst reflect.Value, text string, c conv) error {
+	if dst.Type() == reflect.TypeFor[time.Time]() {
+		t, err := readTime(text, c)
+		if err != nil {
+			return err
+		}
+
+		dst.Set(reflect.ValueOf(t))
+
+		return nil
+	}
+
 	if u, ok := reflect.TypeAssert[encoding.TextUnmarshaler](dst.Addr()); ok {
 		return u.UnmarshalText([]byte(text))
 	}
 
 	if dst.Type() == reflect.TypeFor[time.Duration]() {
-		d, err := time.ParseDuration(text)
+		d, err := parseDuration(text)
 		if err != nil {
-			return errors.New("is not a duration (try 30s or 5m)")
+			return err
 		}
 
 		dst.SetInt(int64(d))

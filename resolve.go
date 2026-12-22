@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 )
 
 // Invocation is everything one run takes from the outside.
@@ -30,6 +31,12 @@ type Invocation struct {
 
 	// Answer, if set, answers prompts in place of a person at a terminal.
 	Answer func(question string) (answer string, ok bool)
+
+	// Now, if set, tells the time in place of the clock, and Location is what
+	// "local time" means for dates and days; nil means [time.Local]. Tests use
+	// them to fix both.
+	Now      func() time.Time
+	Location *time.Location
 }
 
 // Resolve reads a command line and returns the command's input, converted and
@@ -117,7 +124,7 @@ func (s *session) fillArgs() []string {
 
 	for _, f := range forms {
 		if f.accepts(len(args)) {
-			return fillForm(f, args)
+			return fillForm(f, args, s.conv())
 		}
 	}
 
@@ -151,7 +158,7 @@ func (s *session) fillArgs() []string {
 	return problems
 }
 
-func fillForm(f form, args []string) []string {
+func fillForm(f form, args []string, c conv) []string {
 	var problems []string
 
 	for i, spec := range f {
@@ -164,7 +171,7 @@ func fillForm(f form, args []string) []string {
 			texts = args[i:]
 		}
 
-		if problem := spec.fill(spec.label(), texts, ""); problem != "" {
+		if problem := spec.fill(c, spec.label(), texts, ""); problem != "" {
 			problems = append(problems, problem)
 		}
 	}
@@ -183,7 +190,7 @@ func (s *session) fillFlags(b *Binder) []string {
 		switch {
 		case f.broken:
 		case f.given:
-			problem = f.fillGiven()
+			problem = f.fillGiven(s.conv())
 		default:
 			problem = s.fillFromEnv(f)
 		}
@@ -215,7 +222,7 @@ func (s *session) fillFlags(b *Binder) []string {
 }
 
 // fillGiven fills a flag from its uses on the command line.
-func (f *FlagSpec) fillGiven() string {
+func (f *FlagSpec) fillGiven(c conv) string {
 	texts := f.texts
 
 	if !isList(f.target.Type()) && len(texts) > 1 {
@@ -226,7 +233,7 @@ func (f *FlagSpec) fillGiven() string {
 		total := f.uses
 
 		if len(texts) > 0 {
-			if problem := f.fill(f.typedLabel(), texts, ""); problem != "" {
+			if problem := f.fill(c, f.typedLabel(), texts, ""); problem != "" {
 				return problem
 			}
 
@@ -236,15 +243,16 @@ func (f *FlagSpec) fillGiven() string {
 		texts = []string{strconv.Itoa(total)}
 	}
 
-	return f.fill(f.typedLabel(), texts, "")
+	return f.fill(c, f.typedLabel(), texts, "")
 }
 
 // fill stores texts in the field and checks them. It returns a problem, or "".
 // origin says where the texts came from, unless that was the command line.
-func (f field) fill(label string, texts []string, origin string) string {
+func (f field) fill(c conv, label string, texts []string, origin string) string {
+	c.cli = origin == ""
 	text := strings.Join(texts, ",")
 
-	err := setValue(f.target, texts)
+	err := setValue(f.target, texts, c)
 	if err == nil {
 		err = f.check()
 	}

@@ -218,7 +218,7 @@ func (s *session) fillSoFar() {
 
 	for _, f := range s.call.binder.forms {
 		if _, most := f.limits(); most < 0 || len(s.parser.args) <= most {
-			fillForm(f, s.parser.args)
+			fillForm(f, s.parser.args, s.conv())
 		}
 	}
 }

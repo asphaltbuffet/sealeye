@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strconv"
 	"sync"
+	"time"
 )
 
 // session is one run of an app. Everything a run changes lives here.
@@ -25,6 +26,7 @@ type session struct {
 
 	globalProblems []string               // mistakes in the built-in flags
 	source         func() (Source, error) // opens the config at most once
+	now            func() time.Time       // the run's one "now"
 }
 
 func (a *App) newSession(inv Invocation) *session {
@@ -32,6 +34,7 @@ func (a *App) newSession(inv Invocation) *session {
 	s.display = &display{session: s}
 	s.parser = &parser{binders: []*Binder{&s.globals.binder}}
 	s.source = sync.OnceValues(s.openSource)
+	s.now = sync.OnceValue(s.readClock)
 	s.info = nodeInfo{name: a.Name, short: a.Short, long: a.Long, children: a.nodes(), layout: a.layout()}
 	s.share(a.Shared)
 
@@ -191,4 +194,19 @@ func anyAccepts(nodes Commands, label string, shares []*SharedFlags) bool {
 
 		return own.lookup(label) != nil
 	})
+}
+
+// readClock reads the time once, so that every date in a run is relative to the
+// same moment.
+func (s *session) readClock() time.Time {
+	if s.inv.Now != nil {
+		return s.inv.Now()
+	}
+
+	return time.Now()
+}
+
+// conv is the context for turning text into values.
+func (s *session) conv() conv {
+	return conv{now: s.now, loc: s.inv.Location}
 }

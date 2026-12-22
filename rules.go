@@ -22,7 +22,7 @@ type Rule[T any] struct {
 func Min[T cmp.Ordered](lo T) Rule[T] {
 	return Check(func(v T) error {
 		if v < lo {
-			return fmt.Errorf("must be at least %v", lo)
+			return fmt.Errorf("must be at least %s", show(lo))
 		}
 
 		return nil
@@ -33,7 +33,7 @@ func Min[T cmp.Ordered](lo T) Rule[T] {
 func Max[T cmp.Ordered](hi T) Rule[T] {
 	return Check(func(v T) error {
 		if v > hi {
-			return fmt.Errorf("must be at most %v", hi)
+			return fmt.Errorf("must be at most %s", show(hi))
 		}
 
 		return nil
@@ -44,7 +44,7 @@ func Max[T cmp.Ordered](hi T) Rule[T] {
 func Range[T cmp.Ordered](lo, hi T) Rule[T] {
 	return Check(func(v T) error {
 		if v < lo || v > hi {
-			return fmt.Errorf("must be between %v and %v", lo, hi)
+			return fmt.Errorf("must be between %s and %s", show(lo), show(hi))
 		}
 
 		return nil
@@ -55,7 +55,7 @@ func Range[T cmp.Ordered](lo, hi T) Rule[T] {
 func OneOf[T comparable](values ...T) Rule[T] {
 	choices := make([]string, len(values))
 	for i, v := range values {
-		choices[i] = fmt.Sprint(v)
+		choices[i] = show(v)
 	}
 
 	rule := Check(func(v T) error {
@@ -135,3 +135,6 @@ func allChoices[T any](rules []Rule[T]) []string {
 
 	return choices
 }
+
+// show writes a value the way help does, so that messages and help agree.
+func show[T any](v T) string { return formatValue(reflect.ValueOf(v)) }

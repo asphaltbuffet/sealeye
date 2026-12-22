@@ -450,6 +450,8 @@ func sortEntries(entries []HelpEntry) []HelpEntry {
 // typeName is the placeholder for a flag's value.
 func typeName(t reflect.Type) string {
 	switch {
+	case t == reflect.TypeFor[time.Time]():
+		return "date"
 	case t == reflect.TypeFor[time.Duration]():
 		return "duration"
 	case unmarshals(t):
