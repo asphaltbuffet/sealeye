@@ -1,0 +1,5 @@
+kind: Added
+body: 'A `time.Duration` also takes days and weeks, as in `2w1d`, and help prints durations without zero parts: `2w` instead of `336h0m0s`.'
+time: 2026-12-21T10:02:00Z
+custom:
+  Issue: '#19'

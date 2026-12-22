@@ -61,6 +61,8 @@ Options add what a test needs:
 | `Answer(question, answer)` | answers a prompt |
 | `Terminal()` | makes the streams look like a terminal |
 | `Marked()` | shows styles as marks, such as `«good:14 seals»` |
+| `Now(time)` | fixes the current time, for dates such as `yesterday` |
+| `Location(zone)` | fixes what local time means, so dates read the same on every machine |
 
 `sealeyetest` splits a command line at spaces. Quotes keep text together. To keep a path one argument, wrap it in
 `sealeyetest.Quote`.
