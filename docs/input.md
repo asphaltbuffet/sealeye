@@ -24,7 +24,7 @@ b.Flag(&in.Site, "site", "", "where you saw them", sealeye.OneOf(allSites()...))
 b.Flag(&in.Yes, "yes", "y", "don't ask about large counts")
 ```
 
-The type of a field decides what a flag or argument accepts: a string, boolean, number, `time.Duration`, `time.Time` (see [Durations and dates](#durations-and-dates)), or a type
+The type of a field decides what a flag or argument accepts: a string, boolean, number, `time.Duration`, `time.Time` (see [Durations and dates](#durations-and-dates)), `sealeye.Bytes` (see [Sizes](#sizes)), or a type
 with an `UnmarshalText` method. The value that a field already has is its default, like `in.Site` here.
 
 | To get | Use |
@@ -97,6 +97,26 @@ dates, because `yesterday` would change its meaning every day. All the dates in 
 
 In tests, `sealeyetest.Location` fixes what local time means and `sealeyetest.Now` fixes the current time. For other
 code, the same two fields are `Location` and `Now` in `Invocation`.
+
+## Sizes
+
+A `sealeye.Bytes` counts bytes and takes text such as `512B`, `10MB` and `3KiB`:
+
+| Text | Bytes |
+|---|---|
+| `512B` | 512 |
+| `10MB` | 10,000,000 |
+| `3KiB` | 3,072 |
+
+`KB`, `MB`, `GB` and `TB` are powers of 1000, and `KiB`, `MiB`, `GiB` and `TiB` are powers of 1024. Case doesn't
+matter. A fraction such as `1.5GB` works if it comes to a whole number of bytes.
+
+The `B` is required, because tools disagree about what `10M` means. `10M` is an error that suggests `10MB` or
+`10MiB`, and a number alone is an error that suggests `10B`. Negative sizes and sizes beyond 8 EiB are errors too.
+
+`Min`, `Max` and `Range` work with `Bytes`. Help shows the type as `size`. Help and messages print a size in the
+largest unit that holds it exactly, so a default of 10,000,000 shows as `10MB`, and what is printed reads back as the
+same size.
 
 ## Naming and relating flags
 

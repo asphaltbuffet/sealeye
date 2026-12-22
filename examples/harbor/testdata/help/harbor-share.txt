@@ -10,6 +10,7 @@ Examples:
 Flags:
       --email, --to string   where to send them by email
       --insecure             allow a webhook over http (deprecated: webhooks must use https)
+      --max-size size        the largest attachment to send (default 10MB)
       --password string      the webhook's password [$HARBOR_PASSWORD]
       --user string          the webhook's user
       --webhook string       where to post them

@@ -454,6 +454,8 @@ func typeName(t reflect.Type) string {
 		return "date"
 	case t == reflect.TypeFor[time.Duration]():
 		return "duration"
+	case t == reflect.TypeFor[Bytes]():
+		return "size"
 	case unmarshals(t):
 		return "value"
 	case t.Kind() == reflect.Pointer:

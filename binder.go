@@ -100,7 +100,8 @@ type form []ArgSpec
 // short is a single character, or empty for none.
 //
 // Supported types are strings, booleans, numbers, [time.Duration] (which also
-// reads days and weeks), [time.Time] (which reads dates), types with
+// reads days and weeks), [time.Time] (which reads dates), [Bytes] (which reads
+// sizes such as 10MB), types with
 // an UnmarshalText method, and pointers to or slices of those. A pointer stays
 // nil when nothing sets it. A slice flag can be repeated, and its first use
 // replaces the default.
@@ -305,6 +306,8 @@ func formatValue(v reflect.Value) string {
 		return formatTime(t)
 	case v.Type() == reflect.TypeFor[time.Duration]():
 		return formatDuration(time.Duration(v.Int()))
+	case v.Type() == reflect.TypeFor[Bytes]():
+		return Bytes(v.Int()).String()
 	default:
 		return fmt.Sprint(v.Interface())
 	}

@@ -111,15 +111,8 @@ func setScalar(dst reflect.Value, text string, c conv) error {
 		return u.UnmarshalText([]byte(text))
 	}
 
-	if dst.Type() == reflect.TypeFor[time.Duration]() {
-		d, err := parseDuration(text)
-		if err != nil {
-			return err
-		}
-
-		dst.SetInt(int64(d))
-
-		return nil
+	if ok, err := setMeasure(dst, text); ok {
+		return err
 	}
 
 	switch {
@@ -168,4 +161,36 @@ func numberError(err, syntax error) error {
 	}
 
 	return syntax
+}
+
+// setMeasure fills a duration or a size, which are integers that read units.
+// It reports whether dst is one of them.
+func setMeasure(dst reflect.Value, text string) (bool, error) {
+	var (
+		n   int64
+		err error
+	)
+
+	switch dst.Type() {
+	case reflect.TypeFor[time.Duration]():
+		var d time.Duration
+
+		d, err = parseDuration(text)
+		n = int64(d)
+	case reflect.TypeFor[Bytes]():
+		var b Bytes
+
+		b, err = parseBytes(text)
+		n = int64(b)
+	default:
+		return false, nil
+	}
+
+	if err != nil {
+		return true, err
+	}
+
+	dst.SetInt(n)
+
+	return true, nil
 }
