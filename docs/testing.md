@@ -69,7 +69,8 @@ Options add what a test needs:
 
 ## Prompts
 
-`Answer` takes the text of the question. For `Confirm`, the answer is `yes` or `no`:
+`Answer` takes the text of the question. For `Confirm`, the answer is `yes` or `no`. For `Choose`, it is a number
+or a name, and anything else fails the test instead of asking again:
 
 ```go
 got := sealeyetest.Run(t, newHarbor(), "log grey 80", sealeyetest.Answer("Log 80 seals?", "yes"))

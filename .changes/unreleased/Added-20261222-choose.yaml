@@ -1,0 +1,5 @@
+kind: Added
+body: '`io.Choose` asks for one of a list of choices, by number or by name, and asks again after an empty or unknown answer. Without a terminal it returns a usage error that names the flag, and `sealeyetest.Answer` can answer it.'
+time: 2026-12-22T11:00:00Z
+custom:
+  Issue: '#22'

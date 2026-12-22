@@ -70,8 +70,9 @@ func Marked() Option {
 	return func(s *settings) { s.marked = true }
 }
 
-// Answer answers a prompt. question is the text given to Ask, Secret or
-// Confirm; Confirm takes "yes" or "no". Once one answer is given, a question
+// Answer answers a prompt. question is the text given to Ask, Secret, Choose or
+// Confirm; Confirm takes "yes" or "no", and Choose takes a number or a name.
+// Once one answer is given, a question
 // without an answer fails the test, and so does an answer that isn't used.
 func Answer(question, answer string) Option {
 	return func(s *settings) { s.answers[question] = answer }
