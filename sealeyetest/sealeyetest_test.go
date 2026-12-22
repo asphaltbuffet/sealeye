@@ -65,8 +65,8 @@ func (p *program) app(commands ...sealeye.CommandOrGroup) *sealeye.App {
 
 type fileSource struct{}
 
-func (fileSource) Lookup(string) (sealeye.Value, bool) {
-	return sealeye.Value{Strings: []string{"from file"}, Origin: "demo.toml"}, true
+func (fileSource) Lookup(string) (sealeye.Value, bool, error) {
+	return sealeye.Value{Strings: []string{"from file"}, Origin: "demo.toml"}, true, nil
 }
 
 func newApp() *sealeye.App { return new(program).app() }
@@ -281,7 +281,7 @@ func TestIO(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	value, ok := source.Lookup("key")
+	value, ok, _ := source.Lookup("key")
 	if !ok || len(value.Strings) != 2 || value.Origin != "test config" {
 		t.Errorf("got %+v, %v", value, ok)
 	}

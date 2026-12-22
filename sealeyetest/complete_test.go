@@ -32,7 +32,7 @@ func runners(_ context.Context, io *sealeye.IO) ([]sealeye.Suggestion, error) {
 		return nil, err
 	}
 
-	value, _ := source.Lookup("runners")
+	value, _, _ := source.Lookup("runners")
 
 	suggestions := make([]sealeye.Suggestion, len(value.Strings))
 	for i, s := range value.Strings {

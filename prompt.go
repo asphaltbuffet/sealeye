@@ -107,7 +107,7 @@ func (s *IO) Choose(ctx context.Context, question string, options []string, flag
 		}
 
 		answer = strings.TrimSpace(answer)
-		if i := slices.Index(options, answer); i >= 0 {
+		if i := slices.Index(options, answer); answer != "" && i >= 0 {
 			return options[i], nil
 		}
 

@@ -11,10 +11,10 @@ import (
 // mapSource is a config file held in memory.
 type mapSource map[string][]string
 
-func (m mapSource) Lookup(key string) (sealeye.Value, bool) {
+func (m mapSource) Lookup(key string) (sealeye.Value, bool, error) {
 	v, ok := m[key]
 
-	return sealeye.Value{Strings: v, Origin: "demo.toml"}, ok
+	return sealeye.Value{Strings: v, Origin: "demo.toml"}, ok, nil
 }
 
 type sourceInput struct {

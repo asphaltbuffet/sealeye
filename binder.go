@@ -1,6 +1,7 @@
 package sealeye
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"reflect"
@@ -293,13 +294,16 @@ func newField[T any](p *T, rules []Rule[T]) field {
 func formatValue(v reflect.Value) string {
 	switch {
 	case isMap(v.Type()):
-		entries := make([]string, 0, v.Len())
+		keys := v.MapKeys()
+		slices.SortFunc(
+			keys,
+			func(a, b reflect.Value) int { return cmp.Compare(a.String(), b.String()) },
+		) // a fixed order
 
-		for iter := v.MapRange(); iter.Next(); {
-			entries = append(entries, iter.Key().String()+"="+formatValue(iter.Value()))
+		entries := make([]string, len(keys))
+		for i, k := range keys {
+			entries[i] = k.String() + "=" + formatValue(v.MapIndex(k))
 		}
-
-		slices.Sort(entries) // a fixed order, whatever the map does
 
 		return strings.Join(entries, ",")
 	case isList(v.Type()):

@@ -166,3 +166,22 @@ func TestMapFlagUnsupported(t *testing.T) {
 		t.Error("a map with integer keys should be rejected")
 	}
 }
+
+func TestMapDefaultIsInKeyOrder(t *testing.T) {
+	t.Parallel()
+
+	type ordered struct{ M map[string]string }
+
+	app := oneCommand(func(b *sealeye.Binder, in *ordered) {
+		in.M = map[string]string{"a": "1", "a-b": "2"}
+		b.Flag(&in.M, "m", "", "")
+	})
+
+	for _, page := range app.Pages() {
+		for _, e := range page.Flags {
+			if e.Name == "m" && e.Default != "a=1,a-b=2" {
+				t.Errorf("default is %q", e.Default)
+			}
+		}
+	}
+}

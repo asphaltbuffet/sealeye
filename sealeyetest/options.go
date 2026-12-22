@@ -30,10 +30,10 @@ type settings struct {
 // memory is a [sealeye.Source] without a file.
 type memory map[string][]string
 
-func (m memory) Lookup(key string) (sealeye.Value, bool) {
+func (m memory) Lookup(key string) (sealeye.Value, bool, error) {
 	values, ok := m[key]
 
-	return sealeye.Value{Strings: values, Origin: "test config"}, ok
+	return sealeye.Value{Strings: values, Origin: "test config"}, ok, nil
 }
 
 // Env sets an environment variable. Nothing else is set: a run can't see the

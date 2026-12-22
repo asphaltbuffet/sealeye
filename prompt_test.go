@@ -244,10 +244,10 @@ func TestChoose(t *testing.T) {
 func TestChooseNameBeatsNumber(t *testing.T) {
 	t.Parallel()
 
-	streams, _ := terminal("2\n")
+	streams, _ := terminal("1\n")
 
 	got, err := streams.Choose(t.Context(), "Which?", []string{"3", "2", "1"}, "")
-	if err != nil || got != "2" {
+	if err != nil || got != "1" {
 		t.Errorf("got %q, %v", got, err)
 	}
 }
@@ -289,5 +289,21 @@ func TestChooseAnswers(t *testing.T) {
 	if _, err := streams.Choose(t.Context(), "Bad?", []string{"a", "b"}, ""); err == nil ||
 		!strings.Contains(err.Error(), `"9"`) {
 		t.Errorf("bad answer: %v", err)
+	}
+}
+
+func TestChooseEmptyAnswerNeverMatchesAName(t *testing.T) {
+	t.Parallel()
+
+	streams, _ := terminal("\n2\n")
+
+	got, err := streams.Choose(t.Context(), "Which?", []string{"", "a"}, "")
+	if err != nil || got != "a" {
+		t.Errorf("typed: got %q, %v", got, err)
+	}
+
+	answering := sealeye.NewIO(sealeye.Invocation{Answer: func(string) (string, bool) { return "", true }})
+	if _, err = answering.Choose(t.Context(), "Which?", []string{"", "a"}, ""); err == nil {
+		t.Error("an empty answer should be an error")
 	}
 }
