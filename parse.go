@@ -10,13 +10,31 @@ import (
 // parser splits a command line into flags and arguments. It records what was
 // typed; converting and checking values happens later.
 type parser struct {
-	binders   []*Binder // the built-in flags, then the command's
+	builtin   *Binder   // the built-in flags; nil when only a command's are wanted
+	shared    []*Binder // the shared flags in scope, until a command is entered
+	own       *Binder   // the command's flags, once it is entered
 	args      []string
 	problems  []string
 	pending   *FlagSpec               // the last flag, if the line ends before its value
 	ended     bool                    // "--" was seen
 	unknown   bool                    // an unknown flag was seen, so args may be wrong
 	misplaced func(label string) bool // reports whether a later command accepts the flag
+}
+
+// binders lists where flags are looked up: the built-in flags, then the
+// command's, or the shared flags in scope while no command is entered.
+func (p *parser) binders() []*Binder {
+	var all []*Binder
+
+	if p.builtin != nil {
+		all = append(all, p.builtin)
+	}
+
+	if p.own != nil {
+		return append(all, p.own)
+	}
+
+	return append(all, p.shared...)
 }
 
 // isFlag reports whether a token is a flag rather than an argument.
@@ -40,14 +58,14 @@ func (p *parser) long(name string) *FlagSpec {
 		return nil
 	}
 
-	for _, b := range p.binders {
+	for _, b := range p.binders() {
 		if f := b.find(name); f != nil {
 			return f
 		}
 	}
 
 	if base, ok := strings.CutPrefix(name, "no-"); ok {
-		for _, b := range p.binders {
+		for _, b := range p.binders() {
 			if f := b.find(base); f != nil && f.negatable {
 				return f
 			}
@@ -58,7 +76,7 @@ func (p *parser) long(name string) *FlagSpec {
 }
 
 func (p *parser) short(letter string) *FlagSpec {
-	for _, b := range p.binders {
+	for _, b := range p.binders() {
 		for _, f := range b.flags {
 			if f.short != "" && f.short == letter {
 				return f
@@ -221,7 +239,7 @@ func (p *parser) unknownFlag(label string) {
 func (p *parser) flagNames() []string {
 	var names []string
 
-	for _, b := range p.binders {
+	for _, b := range p.binders() {
 		for _, f := range b.flags {
 			if f.hidden {
 				continue

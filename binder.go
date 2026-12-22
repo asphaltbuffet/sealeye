@@ -47,6 +47,7 @@ type field struct {
 // FlagSpec describes one flag. Its methods return it, so calls can be chained.
 type FlagSpec struct {
 	field
+	lineUse
 
 	name, short, help string
 	env               []string
@@ -61,15 +62,27 @@ type FlagSpec struct {
 	olds              []string     // former names, which work but warn and stay out of help
 	deprecated        string       // using the flag warns with this text
 
+	set bool // filled from the command line, environment or config
+}
+
+// lineUse is what the command line said about one flag. The parser fills it, and
+// a shared flag typed before the command's name hands it over whole, so a new
+// field needs no other change.
+type lineUse struct {
 	given  bool // used on the command line
 	broken bool // used without the value it needs
-	set    bool // filled from the command line, environment or config
 
 	uses  int      // for a counted flag, times used without a value
 	texts []string // values from the command line
 
 	typed  string   // the long name of the last use, if it was typed; empty for a short name
 	called []string // every long name typed, once each
+}
+
+func (u lineUse) clone() lineUse {
+	u.texts, u.called = slices.Clone(u.texts), slices.Clone(u.called)
+
+	return u
 }
 
 // ArgSpec describes one argument.
@@ -473,7 +486,5 @@ func (a *App) newGlobals() *globals {
 // takeUses gives f what the command line said to other, the same flag declared
 // on another value.
 func (f *FlagSpec) takeUses(other *FlagSpec) {
-	f.given, f.broken = other.given, other.broken
-	f.uses, f.texts = other.uses, slices.Clone(other.texts)
-	f.typed, f.called = other.typed, slices.Clone(other.called)
+	f.lineUse = other.lineUse.clone()
 }
