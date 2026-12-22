@@ -11,7 +11,7 @@ go run ./examples/harbor --help
 
 | Try | It shows | Code | Guide |
 |---|---|---|---|
-| `harbor list --species grey` | rules, environment, config, tables, completion of dates | [`list.go`](list.go) | [Input](../../docs/input.md), [Output](../../docs/output.md) |
+| `harbor list --species grey` | rules, environment, config, tables, completion of dates, date and relative-date flags | [`list.go`](list.go) | [Input](../../docs/input.md), [Output](../../docs/output.md) |
 | `harbor survey` | tasks in parallel, partial failure | [`survey.go`](survey.go) | [Progress](../../docs/progress.md) |
 | `harbor charts fetch` | a group, and a spinner that becomes a bar | [`charts.go`](charts.go) | [Progress](../../docs/progress.md) |
 | `harbor log grey 80` | arguments, a confirmation | [`log.go`](log.go) | [Prompts](../../docs/prompts.md) |

@@ -73,7 +73,7 @@ func (s *session) fillFromEnv(f *FlagSpec) string {
 
 		f.set = true
 
-		return f.fill(f.label(), texts, name)
+		return f.fill(s.conv(), f.label(), texts, name)
 	}
 
 	return ""
@@ -104,7 +104,7 @@ func (s *session) fillFromConfig(flags []*FlagSpec) ([]string, error) {
 
 		f.set = true
 
-		if problem := f.fill(f.label(), value.Strings, value.Origin); problem != "" {
+		if problem := f.fill(s.conv(), f.label(), value.Strings, value.Origin); problem != "" {
 			problems = append(problems, problem)
 		}
 	}

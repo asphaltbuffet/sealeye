@@ -38,7 +38,7 @@ func TestSetValue(t *testing.T) {
 			}
 
 			dst := reflect.New(typ).Elem()
-			if err := setValue(dst, tt.texts); err != nil {
+			if err := setValue(dst, tt.texts, conv{}); err != nil {
 				t.Fatal(err)
 			}
 
@@ -61,7 +61,7 @@ func TestSetValueErrors(t *testing.T) {
 		"large uint8":         {new(uint8), "300", "is out of range"},
 		"negative uint8":      {new(uint8), "-1", "is out of range"},
 		"text into float":     {new(float64), "abc", "is not a number"},
-		"number for duration": {new(time.Duration), "5", "is not a duration (try 30s or 5m)"},
+		"number for duration": {new(time.Duration), "5", "is not a duration (try 30s, 5m, 2d or 1w)"},
 		"text into bool":      {new(bool), "maybe", "is not true or false"},
 		"inside a slice":      {new([]int), "x", "is not a whole number"},
 		"unsupported type":    {new(chan int), "x", "has unsupported type chan int"},
@@ -71,7 +71,7 @@ func TestSetValueErrors(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 
-			err := setValue(reflect.ValueOf(tt.dst).Elem(), []string{tt.text})
+			err := setValue(reflect.ValueOf(tt.dst).Elem(), []string{tt.text}, conv{})
 			if err == nil || err.Error() != tt.want {
 				t.Errorf("got %v, want %q", err, tt.want)
 			}
@@ -86,11 +86,11 @@ func TestSetValueDoesNotWriteThroughDefaults(t *testing.T) {
 	number := 1
 	listField, numberField := list, &number
 
-	if err := setValue(reflect.ValueOf(&listField).Elem(), []string{"9", "9"}); err != nil {
+	if err := setValue(reflect.ValueOf(&listField).Elem(), []string{"9", "9"}, conv{}); err != nil {
 		t.Fatal(err)
 	}
 
-	if err := setValue(reflect.ValueOf(&numberField).Elem(), []string{"9"}); err != nil {
+	if err := setValue(reflect.ValueOf(&numberField).Elem(), []string{"9"}, conv{}); err != nil {
 		t.Fatal(err)
 	}
 

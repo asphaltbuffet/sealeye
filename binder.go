@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 )
 
 // Binder declares which flags and arguments fill a command's input.
@@ -85,7 +86,8 @@ type form []ArgSpec
 // Flag declares a flag that fills p. The current value of *p is its default.
 // short is a single character, or empty for none.
 //
-// Supported types are strings, booleans, numbers, [time.Duration], types with
+// Supported types are strings, booleans, numbers, [time.Duration] (which also
+// reads days and weeks), [time.Time] (which reads dates), types with
 // an UnmarshalText method, and pointers to or slices of those. A pointer stays
 // nil when nothing sets it. A slice flag can be repeated, and its first use
 // replaces the default.
@@ -284,6 +286,12 @@ func formatValue(v reflect.Value) string {
 		return strings.Join(texts, ",")
 	case v.Kind() == reflect.Pointer:
 		return formatValue(v.Elem())
+	case v.Type() == reflect.TypeFor[time.Time]():
+		t, _ := reflect.TypeAssert[time.Time](v)
+
+		return formatTime(t)
+	case v.Type() == reflect.TypeFor[time.Duration]():
+		return formatDuration(time.Duration(v.Int()))
 	default:
 		return fmt.Sprint(v.Interface())
 	}

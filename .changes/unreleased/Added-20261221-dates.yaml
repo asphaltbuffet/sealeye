@@ -1,0 +1,5 @@
+kind: Added
+body: 'A `time.Time` takes `2026-12-20` and `2026-12-20 15:04` in local time, as well as RFC 3339, from every source. Help shows its type as `date`. `sealeyetest.Location` fixes the local time zone in tests.'
+time: 2026-12-21T10:03:00Z
+custom:
+  Issue: '#18'

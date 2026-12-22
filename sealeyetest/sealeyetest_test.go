@@ -9,6 +9,7 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/asphaltbuffet/sealeye"
 	"github.com/asphaltbuffet/sealeye/sealeyetest"
@@ -395,4 +396,35 @@ func TestConfigNeedsAnAppWithConfig(t *testing.T) {
 	wantFailure(t, record(t, func(t testing.TB) {
 		_, _ = sealeyetest.Parse[sealeye.None](t, app, "", sealeyetest.Config("language", "py"))
 	}), "language", "no config")
+}
+
+type sinceInput struct{ Since time.Time }
+
+func TestNowAndLocationFixTheClock(t *testing.T) {
+	t.Parallel()
+
+	loc := time.FixedZone("test", 3*60*60)
+	now := time.Date(2026, 12, 18, 15, 30, 0, 0, loc)
+
+	app := &sealeye.App{Name: "demo", Commands: sealeye.Commands{&sealeye.Command[sinceInput, string]{
+		Name: "show", Short: "show",
+		Input: func(b *sealeye.Binder, in *sinceInput) { b.Flag(&in.Since, "since", "", "start") },
+		Run:   func(context.Context, *sealeye.IO, sinceInput) (string, error) { return "ok", nil },
+	}}}
+
+	opts := []sealeyetest.Option{sealeyetest.Now(now), sealeyetest.Location(loc)}
+
+	in, err := sealeyetest.Parse[sinceInput](t, app, "show --since yesterday", opts...)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if want := time.Date(2026, 12, 17, 0, 0, 0, 0, loc); !in.Since.Equal(want) {
+		t.Errorf("got %v, want %v", in.Since, want)
+	}
+
+	in, err = sealeyetest.Parse[sinceInput](t, app, "show --since 2026-12-20", sealeyetest.Location(loc))
+	if err != nil || !in.Since.Equal(time.Date(2026, 12, 20, 0, 0, 0, 0, loc)) {
+		t.Errorf("got %v, %v", in.Since, err)
+	}
 }

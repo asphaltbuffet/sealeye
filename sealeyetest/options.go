@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/asphaltbuffet/sealeye"
 )
@@ -22,6 +23,8 @@ type settings struct {
 	marked    bool
 	answers   map[string]string
 	asked     map[string]bool
+	now       time.Time
+	location  *time.Location
 }
 
 // memory is a [sealeye.Source] without a file.
@@ -74,6 +77,18 @@ func Answer(question, answer string) Option {
 	return func(s *settings) { s.answers[question] = answer }
 }
 
+// Now fixes the time that "now", "today" and "2h ago" are relative to. Without
+// it a run reads the clock once.
+func Now(t time.Time) Option {
+	return func(s *settings) { s.now = t }
+}
+
+// Location fixes what local time means for dates and days, so that a test gives
+// the same result on every machine. Without it a run uses [time.Local].
+func Location(loc *time.Location) Option {
+	return func(s *settings) { s.location = loc }
+}
+
 func newSettings(opts []Option) *settings {
 	s := &settings{
 		env: map[string]string{}, config: memory{}, answers: map[string]string{}, asked: map[string]bool{},
@@ -91,6 +106,12 @@ func (s *settings) invocation(t testing.TB, hasConfig bool, args []string, out *
 	inv := sealeye.Invocation{
 		Args: args, Env: s.env, Stdin: strings.NewReader(s.stdin), Stdout: &out.Stdout, Stderr: &out.Stderr,
 		StdinTTY: s.terminal, StdoutTTY: s.terminal, StderrTTY: s.terminal,
+	}
+
+	inv.Location = s.location
+
+	if !s.now.IsZero() {
+		inv.Now = func() time.Time { return s.now }
 	}
 
 	if s.marked {

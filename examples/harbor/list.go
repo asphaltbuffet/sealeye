@@ -6,6 +6,7 @@ import (
 	"io"
 	"slices"
 	"strconv"
+	"time"
 
 	"github.com/asphaltbuffet/sealeye"
 )
@@ -17,6 +18,7 @@ type listInput struct {
 	Sites   []string
 	Min     int
 	Date    string
+	Since   time.Time
 	Header  bool
 }
 
@@ -64,6 +66,7 @@ func newList() *sealeye.Command[listInput, sightingList] {
 			b.Flag(&in.Date, "date", "", "only this day").
 				Placeholder("DATE").
 				Suggest(func(context.Context, *sealeye.IO) ([]sealeye.Suggestion, error) { return daysAt(in.Sites), nil })
+			b.Flag(&in.Since, "since", "", "only this day and later, such as 2026-05-03 or yesterday")
 			in.Header = true
 			b.Flag(&in.Header, "header", "", "print the column names").Negatable()
 		},
@@ -77,7 +80,8 @@ func list(_ context.Context, io *sealeye.IO, in listInput) (sightingList, error)
 	for _, s := range in.sightings() {
 		if (in.Species == "" || s.Species == in.Species) &&
 			(len(in.Sites) == 0 || slices.Contains(in.Sites, s.Site)) &&
-			s.Count >= in.Min && (in.Date == "" || s.Date == in.Date) {
+			s.Count >= in.Min && (in.Date == "" || s.Date == in.Date) &&
+			(in.Since.IsZero() || s.Date >= in.Since.Format(time.DateOnly)) {
 			found = append(found, s)
 		}
 	}

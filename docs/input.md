@@ -24,7 +24,7 @@ b.Flag(&in.Site, "site", "", "where you saw them", sealeye.OneOf(allSites()...))
 b.Flag(&in.Yes, "yes", "y", "don't ask about large counts")
 ```
 
-The type of a field decides what a flag or argument accepts: a string, boolean, number, `time.Duration`, or a type
+The type of a field decides what a flag or argument accepts: a string, boolean, number, `time.Duration`, `time.Time` (see [Durations and dates](#durations-and-dates)), or a type
 with an `UnmarshalText` method. The value that a field already has is its default, like `in.Site` here.
 
 | To get | Use |
@@ -62,6 +62,41 @@ Help names a flag's value after its type, as in `--host string`. `.Placeholder("
 the manual page. `App.Check` rejects a placeholder on a boolean or counting flag, which takes no value.
 
 `Input` runs often, also for help and completion. It must do nothing but declare.
+
+## Durations and dates
+
+A `time.Duration` takes the units of Go (`90s`, `1h30m`) and also days and weeks: `2w1d`, `1d12h`. A day is always 24
+hours and a week 7 days. Months and years aren't units, because their length varies. Help and messages print a
+duration the same way, without zero parts: a default of two weeks shows as `2w`.
+
+A `time.Time` takes these, in local time:
+
+| Text | Meaning |
+|---|---|
+| `2026-12-20` | the start of that day |
+| `2026-12-20 15:04` | that minute |
+| `2026-12-20T15:04:05Z` | RFC 3339, with its own zone |
+
+Help shows the type as `date`. A default prints in the shortest of these forms that reads back to the same moment.
+
+On the command line only, a date may also be relative. Text in any case works, and a hyphen can replace a space, so
+`last-friday` needs no quotes.
+
+| Text | Meaning |
+|---|---|
+| `today`, `yesterday`, `tomorrow` | the start of that day |
+| `last friday` | the start of the latest Friday before today, so seven days ago on a Friday |
+| `next friday` | the start of the first Friday after today, so in seven days on a Friday |
+| `3d ago`, `2w ago` | the start of the day that many days or weeks ago |
+| `now` | the exact time |
+| `2h ago` | the exact time that long ago, for anything with hours or smaller units |
+
+Days count by the calendar in local time, so a clock change doesn't shift the result. A weekday alone, such as
+`friday`, is an error that suggests `last friday` and `next friday`. The environment and config files reject relative
+dates, because `yesterday` would change its meaning every day. All the dates in one run share one "now".
+
+In tests, `sealeyetest.Location` fixes what local time means and `sealeyetest.Now` fixes the current time. For other
+code, the same two fields are `Location` and `Now` in `Invocation`.
 
 ## Naming and relating flags
 

@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/asphaltbuffet/sealeye/sealeyetest"
 )
@@ -184,5 +185,25 @@ func TestDaysAtDescribesDays(t *testing.T) {
 	got := daysAt([]string{"sandbar"})
 	if len(got) == 0 || got[0].Help == "" {
 		t.Errorf("got %v, want days that say how many sightings they have", got)
+	}
+}
+
+func TestListSince(t *testing.T) {
+	t.Parallel()
+
+	utc := time.UTC
+	now := sealeyetest.Now(time.Date(2026, 5, 5, 9, 0, 0, 0, utc))
+
+	for line, want := range map[string]int{
+		"list --since 2026-05-03":    3,
+		"list --since yesterday":     1,
+		"list --since '3d ago'":      5,
+		"list --since 'last sunday'": 3,
+	} {
+		got := sealeyetest.Run(t, newHarbor(), line, now, sealeyetest.Location(utc))
+
+		if got.Code != 0 || strings.Count(got.Stdout, "\n2026-05-") != want {
+			t.Errorf("%s: code %d, stdout\n%s", line, got.Code, got.Stdout)
+		}
 	}
 }
