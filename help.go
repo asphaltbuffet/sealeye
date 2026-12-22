@@ -26,6 +26,11 @@ type HelpData struct {
 	// Sorted by name, without hidden ones. Commands holds those outside a section.
 	Commands, Args, Flags, GlobalFlags []HelpEntry
 
+	// Sets of flag names, without dashes and without hidden flags. Each set has two
+	// or more. Exclusive flags can't be used together, Together flags are all
+	// used or none is, and AtLeastOne needs one or more.
+	Exclusive, Together, AtLeastOne [][]string
+
 	// Sections are in the order they were declared, without those whose commands
 	// are all hidden.
 	Sections []HelpSection
@@ -39,15 +44,17 @@ type HelpSection struct {
 
 // HelpEntry describes one command, argument or flag.
 type HelpEntry struct {
-	Name      string // without dashes
-	Short     string // a flag's one-character name
-	Type      string // a flag's value, such as "string"; empty if it takes none
-	Help      string
-	Default   string
-	Required  bool
-	Choices   []string
-	Env       []string
-	Negatable bool // a flag that --no-name turns off
+	Name       string // without dashes
+	Short      string // a flag's one-character name
+	Type       string // a flag's value, such as "string"; empty if it takes none
+	Help       string
+	Default    string
+	Required   bool
+	Choices    []string
+	Env        []string
+	Negatable  bool     // a flag that --no-name turns off
+	Aliases    []string // other long names of a flag
+	Deprecated string   // for a deprecated flag, what to use instead
 }
 
 // WriteHelp writes the default help page, without colour.
@@ -99,6 +106,7 @@ func writePage(w io.Writer, d HelpData, style func(Role, string) string, width i
 
 	p.section("Flags", p.rows(d.Flags, HelpEntry.flagName, names))
 	p.section("Global Flags", p.rows(d.GlobalFlags, HelpEntry.flagName, names))
+	p.section("Flag Rules", relationLines(d))
 
 	_, err := w.Write(p.out.Bytes())
 
@@ -174,13 +182,22 @@ func (p *helpPage) rows(entries []HelpEntry, name func(HelpEntry) entryName, wid
 	return lines
 }
 
+// names lists the long names of a flag: the name and the aliases.
+func (e HelpEntry) names() []string { return slices.Concat([]string{e.Name}, e.Aliases) }
+
 func (e HelpEntry) plainName() entryName { return entryName{name: e.Name} }
 
 func (e HelpEntry) flagName() entryName {
-	long := "--" + e.Name
-	if e.Negatable {
-		long = "--[no-]" + e.Name
+	longs := []string{}
+	for _, name := range e.names() {
+		if e.Negatable {
+			name = "[no-]" + name
+		}
+
+		longs = append(longs, "--"+name)
 	}
+
+	long := strings.Join(longs, ", ")
 
 	n := entryName{indent: "    ", name: long}
 	if e.Short != "" {
@@ -210,6 +227,10 @@ func (p *helpPage) details(e HelpEntry, room int) []string {
 
 	if e.Required {
 		t.addWhole("(required)", plain)
+	}
+
+	if e.Deprecated != "" {
+		t.addWhole("(deprecated: "+e.Deprecated+")", plain)
 	}
 
 	if e.Default != "" {
@@ -341,6 +362,7 @@ func (s *session) helpData() HelpData {
 		}
 
 		d.Flags = flagEntries(s.call.binder.flags)
+		s.call.binder.showRelations(&d)
 	}
 
 	// The root command's page is also the app's page.
@@ -404,6 +426,7 @@ func flagEntries(flags []*FlagSpec) []HelpEntry {
 			Name: f.name, Short: f.short, Help: f.help, Default: f.def,
 			Required: f.required, Choices: f.choices, Env: f.env,
 			Negatable: f.negatable,
+			Aliases:   f.aliases, Deprecated: f.deprecated,
 		}
 		if !f.count && !f.isBool() {
 			e.Type = typeName(f.target.Type())
@@ -495,4 +518,48 @@ func commandLists(layout Commands) ([]HelpEntry, []HelpSection) {
 	}
 
 	return commandEntries(loose), sections
+}
+
+// showRelations puts the sets of flags of Exclusive, Together and AtLeastOne in d,
+// as help shows them: by name, without hidden flags.
+func (b *Binder) showRelations(d *HelpData) {
+	into := map[relationKind]*[][]string{
+		kindExclusive: &d.Exclusive, kindTogether: &d.Together, kindAtLeastOne: &d.AtLeastOne,
+	}
+
+	for _, r := range b.relations {
+		var shown []string
+
+		for _, name := range r.names {
+			if f := b.find(name); f != nil && !f.hidden {
+				shown = append(shown, f.name)
+			}
+		}
+
+		if len(shown) > 1 {
+			*into[r.kind] = append(*into[r.kind], shown)
+		}
+	}
+}
+
+// relationLines describes the relationships between flags, one line each.
+func relationLines(d HelpData) []string {
+	var lines []string
+
+	add := func(sets [][]string, format string) {
+		for _, names := range sets {
+			labels := make([]string, len(names))
+			for i, name := range names {
+				labels[i] = "--" + name
+			}
+
+			lines = append(lines, fmt.Sprintf(format, strings.Join(labels, ", ")))
+		}
+	}
+
+	add(d.Exclusive, "at most one of %s")
+	add(d.Together, "all or none of %s")
+	add(d.AtLeastOne, "at least one of %s")
+
+	return lines
 }

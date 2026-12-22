@@ -1,0 +1,56 @@
+package main
+
+import (
+	"context"
+
+	"github.com/asphaltbuffet/sealeye"
+)
+
+type shareInput struct {
+	Email, Webhook string
+	User, Password string
+	Insecure       bool
+}
+
+func newShare() *sealeye.Command[shareInput, string] {
+	return &sealeye.Command[shareInput, string]{
+		Name:  "share",
+		Short: "pretend to share the sightings",
+		Examples: []string{
+			"share --email me@example.org",
+			"share --webhook https://example.org/hook --user ann --password secret",
+		},
+		Input: func(b *sealeye.Binder, in *shareInput) {
+			b.Flag(&in.Email, "email", "", "where to send them by email").Alias("to")
+			b.Flag(&in.Webhook, "webhook", "", "where to post them").Renamed("url")
+			b.Flag(&in.User, "user", "", "the webhook's user")
+			b.Flag(&in.Password, "password", "", "the webhook's password").Env("HARBOR_PASSWORD")
+			b.Flag(&in.Insecure, "insecure", "", "allow a webhook over http").Deprecated("webhooks must use https")
+			b.AtLeastOne("email", "webhook")
+			b.Together("user", "password")
+		},
+		Run: share,
+	}
+}
+
+func share(_ context.Context, _ *sealeye.IO, in shareInput) (string, error) {
+	text := "shared the sightings with "
+
+	for _, where := range []string{in.Email, in.Webhook} {
+		if where == "" {
+			continue
+		}
+
+		if text != "shared the sightings with " {
+			text += " and "
+		}
+
+		text += where
+	}
+
+	if in.User != "" {
+		text += " as " + in.User
+	}
+
+	return text, nil
+}

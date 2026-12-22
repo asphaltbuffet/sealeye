@@ -129,10 +129,19 @@ func (c *checker) command(path string, info nodeInfo, shared scope) {
 	c.forms(path, b.forms)
 	c.configKeys(path, own)
 
-	for _, names := range b.exclusive {
-		for _, name := range names {
+	c.relations(path, b)
+}
+
+// relations checks the flag names in Exclusive, Together and AtLeastOne.
+func (c *checker) relations(path string, b *Binder) {
+	for _, r := range b.relations {
+		if len(r.names) < 2 && r.kind != kindExclusive {
+			c.addf(path, "%s needs at least two flags", r.kind)
+		}
+
+		for _, name := range r.names {
 			if b.find(name) == nil {
-				c.addf(path, "Exclusive names unknown flag --%s", name)
+				c.addf(path, "%s names unknown flag --%s", r.kind, name)
 			}
 		}
 	}
@@ -153,25 +162,23 @@ func (c *checker) flags(path string, flags, taken []*FlagSpec) {
 	takenLong, takenShort := map[string]*FlagSpec{}, map[string]*FlagSpec{}
 
 	for _, f := range taken {
-		takenLong[f.name] = f
+		for _, name := range f.longNames() {
+			takenLong[name] = f
+		}
+
 		if f.short != "" {
 			takenShort[f.short] = f
 		}
 	}
 
 	for _, f := range flags {
-		switch {
-		case f.name == "":
+		if f.name == "" {
 			c.addf(path, "a flag has no name")
 
 			continue
-		case long[f.name]:
-			c.addf(path, "flag %s is declared twice", f.label())
-		case takenLong[f.name] != nil:
-			c.addf(path, "flag %s clashes with %s", f.label(), clashOwner(takenLong[f.name]))
 		}
 
-		long[f.name] = true
+		c.longNames(path, f, long, takenLong)
 
 		switch {
 		case f.short == "":
@@ -199,6 +206,23 @@ func (c *checker) flags(path string, flags, taken []*FlagSpec) {
 	c.negatives(path, flags, taken)
 }
 
+// longNames checks a flag's name, aliases and old names against the flags declared
+// with it and the taken ones.
+func (c *checker) longNames(path string, f *FlagSpec, long map[string]bool, taken map[string]*FlagSpec) {
+	for _, name := range f.longNames() {
+		switch {
+		case name == "":
+			c.addf(path, "flag %s has an empty alias", f.label())
+		case long[name]:
+			c.addf(path, "flag %s is declared twice", "--"+name)
+		case taken[name] != nil:
+			c.addf(path, "flag %s clashes with %s", "--"+name, clashOwner(taken[name]))
+		}
+
+		long[name] = true
+	}
+}
+
 // negatives reports a declared flag named like the negative form of another.
 // At least one of the two is among flags; the taken ones were checked where
 // they were declared.
@@ -207,15 +231,23 @@ func (c *checker) negatives(path string, flags, taken []*FlagSpec) {
 	byName := map[string]*FlagSpec{}
 
 	for _, f := range all {
-		if byName[f.name] == nil {
-			byName[f.name] = f
+		for _, name := range f.longNames() {
+			if byName[name] == nil {
+				byName[name] = f
+			}
 		}
 	}
 
 	for _, f := range all {
-		g := byName["no-"+f.name]
-		if f.negatable && g != nil && (slices.Contains(flags, f) || slices.Contains(flags, g)) {
-			c.addf(path, "flag %s clashes with the negative form of %s", g.label(), f.label())
+		if !f.negatable {
+			continue
+		}
+
+		for _, name := range f.longNames() {
+			g := byName["no-"+name]
+			if g != nil && (slices.Contains(flags, f) || slices.Contains(flags, g)) {
+				c.addf(path, "flag --no-%s clashes with the negative form of --%s", name, name)
+			}
 		}
 	}
 }
@@ -265,7 +297,7 @@ func overlap(a, b form) bool {
 
 func (b *Binder) find(name string) *FlagSpec {
 	for _, f := range b.flags {
-		if f.name == name {
+		if f.hasName(name) {
 			return f
 		}
 	}

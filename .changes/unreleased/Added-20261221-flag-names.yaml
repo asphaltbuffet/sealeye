@@ -1,0 +1,5 @@
+kind: Added
+body: '`.Alias`, `.Deprecated` and `.Renamed` give a flag more names or a warning. Every name fills the same field, and a renamed flag''s old name works but stays out of help and completion.'
+time: 2026-12-21T11:00:00Z
+custom:
+  Issue: '#12'

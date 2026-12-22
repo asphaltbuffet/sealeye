@@ -28,7 +28,7 @@ func newHarbor() *sealeye.App {
 		Config:    viperconfig.New("config-file", "c", loadConfig),
 		Shared:    shareLogbook(),
 		Commands: sealeye.Commands{
-			sealeye.Section("Sightings", newList(), newSurvey(), newLog()),
+			sealeye.Section("Sightings", newList(), newSurvey(), newLog(), newShare()),
 			newCharts(),
 			newLogin(),
 		},

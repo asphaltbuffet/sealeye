@@ -64,7 +64,7 @@ func (s *session) complete(ctx context.Context, streams *IO, words []string) (co
 		name, _, _ := strings.Cut(word[2:], "=")
 
 		f := p.lookup(word)
-		if f == nil || name != f.name { // the negative form takes no value
+		if f == nil || !f.hasName(name) { // the negative form takes no value
 			return completion{}, nil
 		}
 
@@ -140,11 +140,19 @@ func candidates(prefix string, entries []HelpEntry) []candidate {
 	found := make([]candidate, 0, len(entries))
 
 	for _, e := range entries {
-		help, _, _ := strings.Cut(e.Help, "\n")
-		found = append(found, candidate{value: prefix + e.Name, help: strings.ReplaceAll(help, "\t", " ")})
+		if e.Deprecated != "" {
+			continue
+		}
 
-		if e.Negatable {
-			found = append(found, candidate{value: prefix + "no-" + e.Name, help: "turn off " + prefix + e.Name})
+		help, _, _ := strings.Cut(e.Help, "\n")
+		help = strings.ReplaceAll(help, "\t", " ")
+
+		for _, name := range e.names() {
+			found = append(found, candidate{value: prefix + name, help: help})
+
+			if e.Negatable {
+				found = append(found, candidate{value: prefix + "no-" + name, help: "turn off " + prefix + name})
+			}
 		}
 	}
 

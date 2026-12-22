@@ -2,6 +2,7 @@ package sealeye
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"unicode/utf8"
 )
@@ -114,10 +115,15 @@ func (p *parser) flag(tokens []string, i int) int {
 			return i
 		}
 
-		if name != f.name {
+		if !f.hasName(name) {
 			p.negate(f, name, hasValue)
 
 			return i
+		}
+
+		f.typed = name
+		if !slices.Contains(f.called, name) {
+			f.called = append(f.called, name)
 		}
 
 		return p.use(f, value, hasValue, tokens, i)
@@ -134,6 +140,8 @@ func (p *parser) flag(tokens []string, i int) int {
 
 			return i
 		}
+
+		f.typed = ""
 
 		value, hasEquals := strings.CutPrefix(letters, "=")
 		if hasEquals || !f.isBool() && !f.count {
@@ -159,7 +167,7 @@ func (p *parser) use(f *FlagSpec, value string, hasValue bool, tokens []string, 
 	case f.isBool():
 		f.texts = append(f.texts, "true")
 	case i >= len(tokens) || tokens[i] == "--" || p.names(tokens[i]):
-		p.problems = append(p.problems, f.label()+" needs a value")
+		p.problems = append(p.problems, f.typedLabel()+" needs a value")
 		f.broken = true
 
 		if i >= len(tokens) {
@@ -176,6 +184,10 @@ func (p *parser) use(f *FlagSpec, value string, hasValue bool, tokens []string, 
 // negate records a use of f's negative form, which takes no value.
 func (p *parser) negate(f *FlagSpec, name string, hasValue bool) {
 	f.given = true
+
+	if base := strings.TrimPrefix(name, "no-"); !slices.Contains(f.called, base) {
+		f.called = append(f.called, base)
+	}
 
 	if hasValue {
 		p.problems = append(p.problems, "--"+name+" takes no value")
@@ -199,25 +211,32 @@ func (p *parser) unknownFlag(label string) {
 	problem := "unknown flag " + label
 
 	if name, ok := strings.CutPrefix(label, "--"); ok {
-		var names []string
-
-		for _, b := range p.binders {
-			for _, f := range b.flags {
-				if f.hidden {
-					continue
-				}
-
-				names = append(names, f.name)
-				if f.negatable {
-					names = append(names, "no-"+f.name)
-				}
-			}
-		}
-
-		problem += didYouMean(name, names, func(name string) string { return "--" + name })
+		problem += didYouMean(name, p.flagNames(), func(name string) string { return "--" + name })
 	}
 
 	p.problems = append(p.problems, problem)
+}
+
+// flagNames lists the long names that a mistyped one may be mistaken for.
+func (p *parser) flagNames() []string {
+	var names []string
+
+	for _, b := range p.binders {
+		for _, f := range b.flags {
+			if f.hidden {
+				continue
+			}
+
+			for _, name := range f.shownNames() {
+				names = append(names, name)
+				if f.negatable {
+					names = append(names, "no-"+name)
+				}
+			}
+		}
+	}
+
+	return names
 }
 
 // names reports whether all of a token is made of flags that exist. The token

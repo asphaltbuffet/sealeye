@@ -1,0 +1,64 @@
+package main
+
+import (
+	"strings"
+	"testing"
+
+	"github.com/asphaltbuffet/sealeye/sealeyetest"
+)
+
+func TestShare(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name, line     string
+		opts           []sealeyetest.Option
+		code           int
+		stdout, stderr string
+	}{
+		{name: "by email", line: "share --email me@example.org", stdout: "shared the sightings with me@example.org\n"},
+		{
+			name:   "the alias of --email",
+			line:   "share --to me@example.org",
+			stdout: "shared the sightings with me@example.org\n",
+		},
+		{
+			name: "to a webhook", line: "share --webhook https://example.org/hook --user ann --password x",
+			stdout: "shared the sightings with https://example.org/hook as ann\n",
+		},
+		{
+			name: "password from the environment", line: "share --webhook https://example.org/hook --user ann",
+			opts:   []sealeyetest.Option{sealeyetest.Env("HARBOR_PASSWORD", "x")},
+			stdout: "shared the sightings with https://example.org/hook as ann\n",
+		},
+		{
+			name: "the old name --url", line: "share --url https://example.org/hook",
+			stdout: "shared the sightings with https://example.org/hook\n",
+			stderr: "warning: flag --url is now --webhook\n",
+		},
+		{
+			name: "the deprecated --insecure", line: "share --email me@example.org --insecure",
+			stdout: "shared the sightings with me@example.org\n",
+			stderr: "warning: flag --insecure is deprecated: webhooks must use https\n",
+		},
+		{
+			name: "nowhere to send them", line: "share", code: 2,
+			stderr: "at least one of --email and --webhook is required",
+		},
+		{
+			name: "a user without a password", line: "share --email me@example.org --user ann", code: 2,
+			stderr: "--user and --password must be used together",
+		},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
+			got := sealeyetest.Run(t, newHarbor(), test.line, test.opts...)
+			if got.Code != test.code || got.Stdout != test.stdout || !strings.Contains(got.Stderr, test.stderr) {
+				t.Errorf("got %+v", got)
+			}
+		})
+	}
+}

@@ -35,7 +35,12 @@ with an `UnmarshalText` method. The value that a field already has is its defaul
 | A boolean that `--no-name` turns off, shown as `--[no-]name` | `.Negatable()` |
 | A name for the flag's value in help, such as `--date DATE` | `.Placeholder("DATE")` |
 | A flag that must be set | `.Required()` |
+| A second name for a flag, shown in help | `.Alias("colour")` |
+| A flag that still works but warns | `.Deprecated("use --format")` |
+| A flag that was renamed; the old name works, warns and stays out of help | `.Renamed("old")` |
 | Flags that can't be used together | `b.Exclusive("one", "other")` |
+| Flags that must be set all together or not at all | `b.Together("user", "password")` |
+| Flags of which at least one must be set | `b.AtLeastOne("file", "url")` |
 | An argument that may be left out | `.Optional()` |
 | An argument that takes one or more values | `sealeye.Args`, which comes last |
 | A command that accepts different numbers of arguments | one `b.Form` for each number |
@@ -57,6 +62,29 @@ Help names a flag's value after its type, as in `--host string`. `.Placeholder("
 the manual page. `App.Check` rejects a placeholder on a boolean or counting flag, which takes no value.
 
 `Input` runs often, also for help and completion. It must do nothing but declare.
+
+## Naming and relating flags
+
+A flag can have more names. `.Alias("colour")` adds one that help lists beside the first. `.Renamed("old")` keeps a
+former name working: using it prints `warning: flag --old is now --new`, and help and completion leave it out.
+`.Deprecated(text)` warns with `warning: flag --name is deprecated: text` when the command line uses the flag, and
+completion stops offering it. Harbor's `list` renamed `--species` from `--kind` and gives `--min` the alias `--at-least`. Its `share` command shows all of it:
+`--to` is an alias, `--url` is the old name of `--webhook`, `--insecure` is deprecated, `--user` and `--password` go
+together, and one of `--email` and `--webhook` is required.
+
+Every name fills the same field, so `Exclusive`, `Together` and `AtLeastOne` treat them as one flag. A value from the
+environment or config never causes a warning, and `-qq` hides the warnings. A problem with a value names the flag as it
+was typed, as in `--at-least "x" is not a whole number`. `App.Check` reports a name that clashes with another flag, and an
+empty alias. Completion offers aliases.
+
+![harbor share warns about a renamed and a deprecated flag, asks for a password with the user, and needs a place to send to](images/share.gif)
+
+`b.Exclusive` rejects a command line that uses more than one of the flags. `b.Together("user", "password")` demands all
+of them or none, and `b.AtLeastOne("file", "url")` demands one or more. For the last two, a value from the environment
+or config counts, as it does for `.Required()`, but a default doesn't. `Exclusive` looks only at the command line. A
+broken relationship is reported with the other problems and names the flags. `App.Check` reports unknown names, and a
+`Together` or `AtLeastOne` of fewer than two flags. Help and the manual page list all three kinds under "Flag Rules",
+and `HelpData` carries them in `Exclusive`, `Together` and `AtLeastOne`.
 
 ## Flags that commands share
 
@@ -113,9 +141,10 @@ When you declare a flag or argument, put its rules last: `Min`, `Max`, `Range`, 
 in.Min = 1
 b.Flag(&in.Species, "species", "s", "only this species", sealeye.OneOf(allSpecies()...)).
 	Env("HARBOR_SPECIES").
-	Config("list.species")
+	Config("list.species").
+	Renamed("kind")
 b.Flag(&in.Sites, "site", "", "only this site; can be repeated", sealeye.Each(sealeye.OneOf(allSites()...)))
-b.Flag(&in.Min, "min", "m", "only sightings of at least this many seals", sealeye.Min(1))
+b.Flag(&in.Min, "min", "m", "only sightings of at least this many seals", sealeye.Min(1)).Alias("at-least")
 ```
 
 Sealeye reports all problems together, with exit code 2:

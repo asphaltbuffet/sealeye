@@ -33,8 +33,21 @@ where to look
 \fB\-\-count\fR int
 how many (default 10)
 .TP
+\fB\-\-file\fR string
+.TP
+\fB\-\-format, \-\-fmt\fR string
+output format
+.TP
 \fB\-\-lang\fR string
 language (go, py) (default go)
+.TP
+\fB\-\-old\fR string
+the old way (deprecated: use \-\-format)
+.TP
+\fB\-\-password\fR string
+.TP
+\fB\-\-style\fR string
+output style
 .TP
 \fB\-\-tag\fR strings
 tags (default a,b) [$DEMO_TAG, $TAG]
@@ -42,8 +55,19 @@ tags (default a,b) [$DEMO_TAG, $TAG]
 \fB\-\-timeout\fR duration
 (required)
 .TP
+\fB\-\-url\fR string
+.TP
+\fB\-\-user\fR string
+.TP
 \fB\-v, \-\-verbose\fR
 say more
+.PP
+Flag rules:
+.nf
+  at most one of \-\-format, \-\-style
+  all or none of \-\-user, \-\-password
+  at least one of \-\-file, \-\-url
+.fi
 .PP
 Examples:
 .nf

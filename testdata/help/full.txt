@@ -19,15 +19,27 @@ Arguments:
   <file>...
 
 Flags:
-      --count int            how many (default 10)
-      --lang string          language (go, py) (default go)
-      --tag strings          tags (default a,b) [$DEMO_TAG, $TAG]
-      --timeout duration     (required)
-  -v, --verbose              say more
+      --count int              how many (default 10)
+      --file string
+      --format, --fmt string   output format
+      --lang string            language (go, py) (default go)
+      --old string             the old way (deprecated: use --format)
+      --password string
+      --style string           output style
+      --tag strings            tags (default a,b) [$DEMO_TAG, $TAG]
+      --timeout duration       (required)
+      --url string
+      --user string
+  -v, --verbose                say more
 
 Global Flags:
-  -c, --config-file string   config file
-  -h, --help                 show help
-      --plain                turn off animation and colour
-  -q, --quiet                show less; repeat to show only errors
-      --version              show the version
+  -c, --config-file string     config file
+  -h, --help                   show help
+      --plain                  turn off animation and colour
+  -q, --quiet                  show less; repeat to show only errors
+      --version                show the version
+
+Flag Rules:
+  at most one of --format, --style
+  all or none of --user, --password
+  at least one of --file, --url

@@ -13,7 +13,23 @@ import (
 type Binder struct {
 	flags     []*FlagSpec
 	forms     []form
-	exclusive [][]string
+	relations []relation
+}
+
+// relationKind says how the flags of a relation depend on each other. Its value
+// is the name of the method that declares it.
+type relationKind string
+
+const (
+	kindExclusive  relationKind = "Exclusive"
+	kindTogether   relationKind = "Together"
+	kindAtLeastOne relationKind = "AtLeastOne"
+)
+
+// relation is a set of flags, by name, that depend on each other.
+type relation struct {
+	kind  relationKind
+	names []string
 }
 
 // field is a typed place for a value, with its rules and default.
@@ -40,6 +56,9 @@ type FlagSpec struct {
 	negatable         bool         // --no-name turns it off
 	placeholder       string       // names the value in help
 	share             *SharedFlags // the shared flags that declared it; nil for a command's own
+	aliases           []string     // other names, shown in help
+	olds              []string     // former names, which work but warn and stay out of help
+	deprecated        string       // using the flag warns with this text
 
 	given  bool // used on the command line
 	broken bool // used without the value it needs
@@ -47,6 +66,9 @@ type FlagSpec struct {
 
 	uses  int      // for a counted flag, times used without a value
 	texts []string // values from the command line
+
+	typed  string   // the long name of the last use, if it was typed; empty for a short name
+	called []string // every long name typed, once each
 }
 
 // ArgSpec describes one argument.
@@ -86,7 +108,19 @@ func (b *Binder) Count(p *int, name, short, help string) *FlagSpec {
 // Exclusive declares that at most one of the named flags may be used on one
 // command line.
 func (b *Binder) Exclusive(names ...string) {
-	b.exclusive = append(b.exclusive, names)
+	b.relations = append(b.relations, relation{kindExclusive, names})
+}
+
+// Together declares that either all of the named flags are set or none is. A value
+// from the environment or config counts, a default doesn't.
+func (b *Binder) Together(names ...string) {
+	b.relations = append(b.relations, relation{kindTogether, names})
+}
+
+// AtLeastOne declares that one or more of the named flags must be set. A value
+// from the environment or config counts, a default doesn't.
+func (b *Binder) AtLeastOne(names ...string) {
+	b.relations = append(b.relations, relation{kindAtLeastOne, names})
 }
 
 // Form declares the arguments the command takes. Call it once for each accepted
@@ -116,6 +150,29 @@ func (f *FlagSpec) Config(key string) *FlagSpec {
 // Required rejects a command line where no source sets the flag.
 func (f *FlagSpec) Required() *FlagSpec {
 	f.required = true
+
+	return f
+}
+
+// Alias gives the flag another long name, which help shows beside the first.
+func (f *FlagSpec) Alias(names ...string) *FlagSpec {
+	f.aliases = append(f.aliases, names...)
+
+	return f
+}
+
+// Deprecated lets the flag work, but warns whenever the command line uses it. The
+// text says what to use instead. A deprecated flag is left out of completion.
+func (f *FlagSpec) Deprecated(text string) *FlagSpec {
+	f.deprecated = text
+
+	return f
+}
+
+// Renamed gives a name that the flag had before. It still works on the command
+// line, but warns and names the current one. Help and completion leave it out.
+func (f *FlagSpec) Renamed(old string) *FlagSpec {
+	f.olds = append(f.olds, old)
 
 	return f
 }
@@ -232,8 +289,34 @@ func formatValue(v reflect.Value) string {
 	}
 }
 
-// flagLabel is how messages and help refer to a flag.
+// label is how messages and help refer to a flag.
 func (f *FlagSpec) label() string { return "--" + f.name }
+
+// typedLabel is the flag as the last command line typed it, which may be an
+// alias or an old name. Without a command line it is the same as label.
+func (f *FlagSpec) typedLabel() string {
+	if f.typed != "" {
+		return "--" + f.typed
+	}
+
+	return f.label()
+}
+
+// hasName reports whether name is the flag's long name, an alias or an old name.
+func (f *FlagSpec) hasName(name string) bool {
+	return name == f.name || slices.Contains(f.aliases, name) || slices.Contains(f.olds, name)
+}
+
+// shownNames lists the long names that help and completion offer: the name and
+// the aliases.
+func (f *FlagSpec) shownNames() []string {
+	return slices.Concat([]string{f.name}, f.aliases)
+}
+
+// longNames lists every long name that the flag answers to.
+func (f *FlagSpec) longNames() []string {
+	return slices.Concat([]string{f.name}, f.aliases, f.olds)
+}
 
 // isBool reports whether the value is true or false. Such a flag needs no value.
 func (f field) isBool() bool {
@@ -384,4 +467,5 @@ func (a *App) newGlobals() *globals {
 func (f *FlagSpec) takeUses(other *FlagSpec) {
 	f.given, f.broken = other.given, other.broken
 	f.uses, f.texts = other.uses, slices.Clone(other.texts)
+	f.typed, f.called = other.typed, slices.Clone(other.called)
 }
