@@ -1,5 +1,0 @@
-kind: Added
-body: 'On the command line, a `time.Time` takes relative dates such as `yesterday`, `last friday` and `2h ago`. The environment and config files reject them. `sealeyetest.Now` fixes the current time in tests.'
-time: 2026-12-21T10:04:00Z
-custom:
-  Issue: '#20'

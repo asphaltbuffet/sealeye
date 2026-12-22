@@ -1,5 +1,0 @@
-kind: Added
-body: '`sealeye.Section("Title", commands...)` lists commands under their own heading in help and the manual page. `HelpData.Sections` carries them to a custom help.'
-time: 2026-12-20T15:30:00Z
-custom:
-  Issue: '#13'

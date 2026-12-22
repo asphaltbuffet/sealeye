@@ -1,5 +1,0 @@
-kind: Added
-body: '`.Placeholder("DATE")` names a flag''s value in help and the manual page, instead of its type.'
-time: 2026-12-20T15:00:00Z
-custom:
-  Issue: '#14'
