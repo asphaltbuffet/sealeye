@@ -1,6 +1,7 @@
 package sealeye
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"reflect"
@@ -100,10 +101,12 @@ type form []ArgSpec
 // short is a single character, or empty for none.
 //
 // Supported types are strings, booleans, numbers, [time.Duration] (which also
-// reads days and weeks), [time.Time] (which reads dates), types with
-// an UnmarshalText method, and pointers to or slices of those. A pointer stays
-// nil when nothing sets it. A slice flag can be repeated, and its first use
-// replaces the default.
+// reads days and weeks), [time.Time] (which reads dates), [Bytes] (which reads
+// sizes such as 10MB), types with
+// an UnmarshalText method, and pointers to, slices of or maps from strings to
+// those. A pointer stays nil when nothing sets it. A slice or map flag can be
+// repeated, and its first use replaces the default. Each use of a map flag adds
+// one entry, as in --label env=prod.
 func (b *Binder) Flag[T any](p *T, name, short, help string, rules ...Rule[T]) *FlagSpec {
 	f := &FlagSpec{field: newField(p, rules), name: name, short: short, help: help}
 	b.flags = append(b.flags, f)
@@ -290,6 +293,19 @@ func newField[T any](p *T, rules []Rule[T]) field {
 
 func formatValue(v reflect.Value) string {
 	switch {
+	case isMap(v.Type()):
+		keys := v.MapKeys()
+		slices.SortFunc(
+			keys,
+			func(a, b reflect.Value) int { return cmp.Compare(a.String(), b.String()) },
+		) // a fixed order
+
+		entries := make([]string, len(keys))
+		for i, k := range keys {
+			entries[i] = k.String() + "=" + formatValue(v.MapIndex(k))
+		}
+
+		return strings.Join(entries, ",")
 	case isList(v.Type()):
 		texts := make([]string, v.Len())
 		for i := range texts {
@@ -305,6 +321,8 @@ func formatValue(v reflect.Value) string {
 		return formatTime(t)
 	case v.Type() == reflect.TypeFor[time.Duration]():
 		return formatDuration(time.Duration(v.Int()))
+	case v.Type() == reflect.TypeFor[Bytes]():
+		return Bytes(v.Int()).String()
 	default:
 		return fmt.Sprint(v.Interface())
 	}

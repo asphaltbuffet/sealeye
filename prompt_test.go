@@ -212,3 +212,98 @@ func (f writerFunc) Write(p []byte) (int, error) {
 
 	return len(p), nil
 }
+
+func TestChoose(t *testing.T) {
+	t.Parallel()
+
+	const list = "Which site?\n  1) north-pier\n  2) harbor-mouth\nChoose 1-2: "
+
+	sites := []string{"north-pier", "harbor-mouth"}
+	tests := map[string]struct{ typed, want, shown string }{
+		"number":       {"2\n", "harbor-mouth", list},
+		"name":         {"north-pier\n", "north-pier", list},
+		"empty asks":   {"\n1\n", "north-pier", list + "Choose 1-2: "},
+		"unknown asks": {"9\nnope\n2\n", "harbor-mouth", list + "Choose 1-2: Choose 1-2: "},
+		"spaces":       {" 2 \n", "harbor-mouth", list},
+	}
+
+	for name, tt := range tests {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			streams, shown := terminal(tt.typed)
+
+			got, err := streams.Choose(t.Context(), "Which site?", sites, "site")
+			if err != nil || got != tt.want || shown.String() != tt.shown {
+				t.Errorf("got %q, %v after %q", got, err, shown)
+			}
+		})
+	}
+}
+
+func TestChooseNameBeatsNumber(t *testing.T) {
+	t.Parallel()
+
+	streams, _ := terminal("1\n")
+
+	got, err := streams.Choose(t.Context(), "Which?", []string{"3", "2", "1"}, "")
+	if err != nil || got != "1" {
+		t.Errorf("got %q, %v", got, err)
+	}
+}
+
+func TestChooseErrors(t *testing.T) {
+	t.Parallel()
+
+	streams := sealeye.NewIO(sealeye.Invocation{Stdin: strings.NewReader("1\n")})
+
+	_, err := streams.Choose(t.Context(), "Which site?", []string{"a"}, "site")
+	wantProblems(t, err, `cannot ask "Which site?" without a terminal; use --site`)
+
+	if _, err = streams.Choose(t.Context(), "Which site?", nil, "site"); err == nil ||
+		!strings.Contains(err.Error(), "no choices") {
+		t.Errorf("empty list: %v", err)
+	}
+
+	tty, _ := terminal("")
+	if _, err = tty.Choose(t.Context(), "Which?", []string{"a"}, ""); err == nil ||
+		!strings.Contains(err.Error(), "input ended") {
+		t.Errorf("end of input: %v", err)
+	}
+}
+
+func TestChooseAnswers(t *testing.T) {
+	t.Parallel()
+
+	answers := map[string]string{"Good?": "2", "Named?": "a", "Bad?": "9"}
+	streams := sealeye.NewIO(sealeye.Invocation{
+		Answer: func(q string) (string, bool) { a, ok := answers[q]; return a, ok },
+	})
+
+	for q, want := range map[string]string{"Good?": "b", "Named?": "a"} {
+		if got, err := streams.Choose(t.Context(), q, []string{"a", "b"}, ""); err != nil || got != want {
+			t.Errorf("%s: got %q, %v", q, got, err)
+		}
+	}
+
+	if _, err := streams.Choose(t.Context(), "Bad?", []string{"a", "b"}, ""); err == nil ||
+		!strings.Contains(err.Error(), `"9"`) {
+		t.Errorf("bad answer: %v", err)
+	}
+}
+
+func TestChooseEmptyAnswerNeverMatchesAName(t *testing.T) {
+	t.Parallel()
+
+	streams, _ := terminal("\n2\n")
+
+	got, err := streams.Choose(t.Context(), "Which?", []string{"", "a"}, "")
+	if err != nil || got != "a" {
+		t.Errorf("typed: got %q, %v", got, err)
+	}
+
+	answering := sealeye.NewIO(sealeye.Invocation{Answer: func(string) (string, bool) { return "", true }})
+	if _, err = answering.Choose(t.Context(), "Which?", []string{"", "a"}, ""); err == nil {
+		t.Error("an empty answer should be an error")
+	}
+}

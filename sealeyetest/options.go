@@ -30,10 +30,10 @@ type settings struct {
 // memory is a [sealeye.Source] without a file.
 type memory map[string][]string
 
-func (m memory) Lookup(key string) (sealeye.Value, bool) {
+func (m memory) Lookup(key string) (sealeye.Value, bool, error) {
 	values, ok := m[key]
 
-	return sealeye.Value{Strings: values, Origin: "test config"}, ok
+	return sealeye.Value{Strings: values, Origin: "test config"}, ok, nil
 }
 
 // Env sets an environment variable. Nothing else is set: a run can't see the
@@ -70,8 +70,9 @@ func Marked() Option {
 	return func(s *settings) { s.marked = true }
 }
 
-// Answer answers a prompt. question is the text given to Ask, Secret or
-// Confirm; Confirm takes "yes" or "no". Once one answer is given, a question
+// Answer answers a prompt. question is the text given to Ask, Secret, Choose or
+// Confirm; Confirm takes "yes" or "no", and Choose takes a number or a name.
+// Once one answer is given, a question
 // without an answer fails the test, and so does an answer that isn't used.
 func Answer(question, answer string) Option {
 	return func(s *settings) { s.answers[question] = answer }

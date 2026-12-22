@@ -12,8 +12,11 @@ type Value struct {
 }
 
 // Source looks up settings by key. The viperconfig package has one for Viper.
+// Lookup reports whether key is set. A setting that is set but can't be used, such as a
+// table where a single value is needed, returns found true and an error; Value
+// may then hold just the Origin.
 type Source interface {
-	Lookup(key string) (Value, bool)
+	Lookup(key string) (Value, bool, error)
 }
 
 // Config describes an app's config file. The file is opened at most once in a
@@ -67,7 +70,7 @@ func (s *session) fillFromEnv(f *FlagSpec) string {
 		}
 
 		texts := []string{value}
-		if isList(f.target.Type()) {
+		if repeats(f.target.Type()) {
 			texts = strings.Split(value, ",")
 		}
 
@@ -97,12 +100,18 @@ func (s *session) fillFromConfig(flags []*FlagSpec) ([]string, error) {
 			break
 		}
 
-		value, ok := source.Lookup(f.config)
+		value, ok, lookupErr := source.Lookup(f.config)
 		if !ok {
 			continue
 		}
 
 		f.set = true
+
+		if lookupErr != nil {
+			problems = append(problems, f.label()+" (from "+value.Origin+") "+lookupErr.Error())
+
+			continue
+		}
 
 		if problem := f.fill(s.conv(), f.label(), value.Strings, value.Origin); problem != "" {
 			problems = append(problems, problem)

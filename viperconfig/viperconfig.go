@@ -4,8 +4,10 @@ package viperconfig
 import (
 	"encoding"
 	"fmt"
+	"maps"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 
 	"github.com/spf13/cast"
@@ -84,9 +86,9 @@ type source[T any] struct {
 	viper *viper.Viper
 }
 
-func (s *source[T]) Lookup(key string) (sealeye.Value, bool) {
+func (s *source[T]) Lookup(key string) (sealeye.Value, bool, error) {
 	if !s.viper.IsSet(key) {
-		return sealeye.Value{}, false
+		return sealeye.Value{}, false, nil
 	}
 
 	origin := "config defaults"
@@ -94,26 +96,50 @@ func (s *source[T]) Lookup(key string) (sealeye.Value, bool) {
 		origin = filepath.Base(s.viper.ConfigFileUsed())
 	}
 
-	return sealeye.Value{Strings: texts(s.viper.Get(key)), Origin: origin}, true
+	strings, err := texts(s.viper.Get(key))
+
+	return sealeye.Value{Strings: strings, Origin: origin}, true, err
 }
 
-// texts turns a setting into the text a flag would have been given.
-func texts(value any) []string {
+// texts turns a setting into the text a flag would have been given. A table
+// becomes key=value entries in key order; a value in it that is itself a table
+// or a list is an error.
+func texts(value any) ([]string, error) {
+	if reflect.ValueOf(value).Kind() == reflect.Map {
+		m, err := cast.ToStringMapE(value)
+		if err != nil {
+			return nil, err
+		}
+
+		entries := make([]string, 0, len(m))
+
+		for _, k := range slices.Sorted(maps.Keys(m)) {
+			text, castErr := cast.ToStringE(m[k])
+			if castErr != nil {
+				return nil, fmt.Errorf("entry %q is a table or list, not a single value", k)
+			}
+
+			entries = append(entries, k+"="+text)
+		}
+
+		return entries, nil
+	}
+
 	if reflect.ValueOf(value).Kind() == reflect.Slice {
 		if list, err := cast.ToStringSliceE(value); err == nil {
-			return list
+			return list, nil
 		}
 	}
 
 	if m, ok := value.(encoding.TextMarshaler); ok {
 		if text, err := m.MarshalText(); err == nil {
-			return []string{string(text)}
+			return []string{string(text)}, nil
 		}
 	}
 
 	if text, err := cast.ToStringE(value); err == nil {
-		return []string{text}
+		return []string{text}, nil
 	}
 
-	return []string{fmt.Sprint(value)}
+	return []string{fmt.Sprint(value)}, nil
 }

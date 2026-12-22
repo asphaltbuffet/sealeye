@@ -42,6 +42,20 @@ func TestShare(t *testing.T) {
 			stderr: "warning: flag --insecure is deprecated: webhooks must use https\n",
 		},
 		{
+			name:   "headers, in name order",
+			line:   "share --webhook https://example.org/hook --header b=2 --header a=x=y",
+			stdout: "shared the sightings with https://example.org/hook with a=x=y, b=2\n",
+		},
+		{
+			name: "headers from the environment", line: "share --webhook https://example.org/hook",
+			opts:   []sealeyetest.Option{sealeyetest.Env("HARBOR_HEADERS", "a=1,b=2")},
+			stdout: "shared the sightings with https://example.org/hook with a=1, b=2\n",
+		},
+		{
+			name: "a header without a value", line: "share --email me@example.org --header oops", code: 2,
+			stderr: `--header "oops" is not key=value`,
+		},
+		{
 			name: "nowhere to send them", line: "share", code: 2,
 			stderr: "at least one of --email and --webhook is required",
 		},

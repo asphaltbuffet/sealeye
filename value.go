@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"reflect"
 	"strconv"
+	"strings"
 	"time"
 )
 
@@ -24,6 +25,10 @@ func (e *valueError) Unwrap() error { return e.err }
 func supported(t reflect.Type) bool {
 	if scalar(t) {
 		return true
+	}
+
+	if isMap(t) {
+		return scalar(t.Elem())
 	}
 
 	return (t.Kind() == reflect.Pointer || t.Kind() == reflect.Slice) && scalar(t.Elem())
@@ -55,6 +60,15 @@ func isList(t reflect.Type) bool {
 	return t.Kind() == reflect.Slice && !unmarshals(t)
 }
 
+// isMap reports whether a value of type t is a map from strings, filled from
+// several key=value texts.
+func isMap(t reflect.Type) bool {
+	return t.Kind() == reflect.Map && t.Key().Kind() == reflect.String && !unmarshals(t)
+}
+
+// repeats reports whether a flag of type t can be used again to add to its value.
+func repeats(t reflect.Type) bool { return isList(t) || isMap(t) }
+
 // setValue converts texts and stores the result in dst. texts holds one entry
 // unless dst is a list. Pointers and lists get new storage, so a default that
 // shares memory with the definition is never written to.
@@ -64,6 +78,8 @@ func setValue(dst reflect.Value, texts []string, c conv) error {
 	switch {
 	case !supported(t):
 		return fmt.Errorf("has unsupported type %v", t)
+	case isMap(t):
+		return setMap(dst, texts, c)
 	case isList(t):
 		list := reflect.MakeSlice(t, len(texts), len(texts))
 		for i, text := range texts {
@@ -111,15 +127,8 @@ func setScalar(dst reflect.Value, text string, c conv) error {
 		return u.UnmarshalText([]byte(text))
 	}
 
-	if dst.Type() == reflect.TypeFor[time.Duration]() {
-		d, err := parseDuration(text)
-		if err != nil {
-			return err
-		}
-
-		dst.SetInt(int64(d))
-
-		return nil
+	if ok, err := setMeasure(dst, text); ok {
+		return err
 	}
 
 	switch {
@@ -168,4 +177,67 @@ func numberError(err, syntax error) error {
 	}
 
 	return syntax
+}
+
+// setMeasure fills a duration or a size, which are integers that read units.
+// It reports whether dst is one of them.
+func setMeasure(dst reflect.Value, text string) (bool, error) {
+	var (
+		n   int64
+		err error
+	)
+
+	switch dst.Type() {
+	case reflect.TypeFor[time.Duration]():
+		var d time.Duration
+
+		d, err = parseDuration(text)
+		n = int64(d)
+	case reflect.TypeFor[Bytes]():
+		var b Bytes
+
+		b, err = parseBytes(text)
+		n = int64(b)
+	default:
+		return false, nil
+	}
+
+	if err != nil {
+		return true, err
+	}
+
+	dst.SetInt(n)
+
+	return true, nil
+}
+
+// setMap fills a map from texts of the form key=value. The value is split from
+// the key at the first "=", so it may contain one.
+func setMap(dst reflect.Value, texts []string, c conv) error {
+	t := dst.Type()
+	m := reflect.MakeMapWithSize(t, len(texts))
+
+	for _, text := range texts {
+		key, value, ok := strings.Cut(text, "=")
+
+		switch {
+		case !ok:
+			return &valueError{text: text, err: errors.New("is not key=value")}
+		case key == "":
+			return &valueError{text: text, err: errors.New("has an empty key")}
+		case m.MapIndex(reflect.ValueOf(key).Convert(t.Key())).IsValid():
+			return &valueError{text: text, err: fmt.Errorf("repeats the key %q", key)}
+		}
+
+		elem := reflect.New(t.Elem()).Elem()
+		if err := setScalar(elem, value, c); err != nil {
+			return &valueError{text: text, err: err}
+		}
+
+		m.SetMapIndex(reflect.ValueOf(key).Convert(t.Key()), elem)
+	}
+
+	dst.Set(m)
+
+	return nil
 }

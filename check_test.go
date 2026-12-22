@@ -43,7 +43,7 @@ type values struct {
 	N       int
 	List    []string
 	Bools   [2]bool
-	Map     map[string]string
+	Map     map[int]string
 }
 
 func named(name string, aliases ...string) sealeye.CommandOrGroup {
@@ -131,11 +131,11 @@ func TestCheckReportsProblems(t *testing.T) {
 		},
 		"unsupported flag type": {
 			oneCommand(func(b *sealeye.Binder, in *values) { b.Flag(&in.Map, "m", "", "") }),
-			"demo do: flag --m has unsupported type map[string]string",
+			"demo do: flag --m has unsupported type map[int]string",
 		},
 		"unsupported argument type": {
 			oneCommand(func(b *sealeye.Binder, in *values) { b.Form(sealeye.Arg(&in.Map, "m")) }),
-			"demo do: argument <m> has unsupported type map[string]string",
+			"demo do: argument <m> has unsupported type map[int]string",
 		},
 		"unknown exclusive flag": {
 			oneCommand(func(b *sealeye.Binder, _ *values) { b.Exclusive("x") }),

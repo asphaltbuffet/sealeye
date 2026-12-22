@@ -7,6 +7,7 @@ A command's `Run` function can ask the person at the terminal for a value:
 | `io.Ask` | a line of text | the default you pass |
 | `io.Confirm` | yes or no | no |
 | `io.Secret` | a line of text that isn't shown | an empty string |
+| `io.Choose` | one of a list | nothing; it asks again |
 
 ![harbor log warns about a large count and asks for confirmation](images/log.gif)
 
@@ -36,6 +37,21 @@ Run 'harbor log --help' for more.
 
 You connect the flag to the question: declare the flag, and if it isn't set, ask. If there is no such flag, pass an
 empty name.
+
+## Choices
+
+`io.Choose` offers a numbered list and returns the item chosen. `harbor log --pick` asks for the site this way:
+
+![harbor log --pick offers the sites and takes a number](images/choose.gif)
+
+<!-- harbor: log.go -->
+```go
+site, err := io.Choose(ctx, "Which site?", allSites(), "site")
+```
+
+The answer is the number or the name. If a name is itself a number, the name wins. An empty or unknown answer asks
+again. An empty list is an error. Like the other prompts, it reads a line, so arrow keys and choosing several items
+aren't supported.
 
 ## Secrets
 

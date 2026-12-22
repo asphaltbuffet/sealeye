@@ -121,7 +121,7 @@ func (s *session) commandNames(nodes Commands) []candidate {
 func (s *session) flagNames() []candidate {
 	unused := func(flags []*FlagSpec) []*FlagSpec {
 		return slices.DeleteFunc(slices.Clone(flags), func(f *FlagSpec) bool {
-			return f.given && !f.count && !isList(f.target.Type())
+			return f.given && !f.count && !repeats(f.target.Type())
 		})
 	}
 

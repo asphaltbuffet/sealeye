@@ -251,4 +251,64 @@ func TestWrapKeepsTheAppsOwnType(t *testing.T) {
 
 type wrongSource struct{}
 
-func (wrongSource) Lookup(string) (sealeye.Value, bool) { return sealeye.Value{}, false }
+func (wrongSource) Lookup(string) (sealeye.Value, bool, error) { return sealeye.Value{}, false, nil }
+
+func TestMapFlagFromTable(t *testing.T) {
+	t.Parallel()
+
+	type labels struct{ Labels map[string]string }
+
+	app := &sealeye.App{
+		Name: "demo",
+		Config: viperconfig.New("config-file", "c",
+			func(v *viper.Viper, path string, _ func(string) (string, bool)) error {
+				v.SetConfigFile(path)
+
+				return v.ReadInConfig()
+			}),
+		Root: &sealeye.Command[labels, sealeye.None]{
+			Input: func(b *sealeye.Binder, in *labels) { b.Flag(&in.Labels, "label", "", "").Config("labels") },
+			Run:   func(context.Context, *sealeye.IO, labels) (sealeye.None, error) { return sealeye.None{}, nil },
+		},
+	}
+
+	path := write(t, "[labels]\nenv = \"prod\"\nreplicas = 3\nnote = \"a=b\"\n")
+
+	got, err := sealeyetest.Parse[labels](t, app, "-c "+sealeyetest.Quote(path))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	want := map[string]string{"env": "prod", "replicas": "3", "note": "a=b"}
+	if !reflect.DeepEqual(got.Labels, want) {
+		t.Errorf("got %v", got.Labels)
+	}
+}
+
+func TestMapFlagFromNestedTable(t *testing.T) {
+	t.Parallel()
+
+	type labels struct{ Labels map[string]string }
+
+	app := &sealeye.App{
+		Name: "demo",
+		Config: viperconfig.New("config-file", "c",
+			func(v *viper.Viper, path string, _ func(string) (string, bool)) error {
+				v.SetConfigFile(path)
+
+				return v.ReadInConfig()
+			}),
+		Root: &sealeye.Command[labels, sealeye.None]{
+			Input: func(b *sealeye.Binder, in *labels) { b.Flag(&in.Labels, "label", "", "").Config("labels") },
+			Run:   func(context.Context, *sealeye.IO, labels) (sealeye.None, error) { return sealeye.None{}, nil },
+		},
+	}
+
+	path := write(t, "[labels.env]\nname = \"prod\"\n")
+
+	_, err := sealeyetest.Parse[labels](t, app, "-c "+sealeyetest.Quote(path))
+	if err == nil || !strings.Contains(err.Error(), `--label`) ||
+		!strings.Contains(err.Error(), `entry "env" is a table or list`) {
+		t.Errorf("got %v", err)
+	}
+}

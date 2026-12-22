@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"slices"
+	"strconv"
 	"strings"
 
 	"golang.org/x/term"
@@ -72,6 +74,52 @@ func (s *IO) Confirm(ctx context.Context, question, flag string) (bool, error) {
 		if s.session.inv.Answer != nil {
 			return false, fmt.Errorf("answer %q to %q is not yes or no", answer, question)
 		}
+	}
+}
+
+// Choose asks for one of options, given as its number or its name; a name that
+// is itself a number wins over the number. An empty or unknown answer asks
+// again. flag is the flag that supplies the same value, as for Ask.
+func (s *IO) Choose(ctx context.Context, question string, options []string, flag string) (string, error) {
+	if len(options) == 0 {
+		return "", fmt.Errorf("no choices to offer for %q", question)
+	}
+
+	ask := "Choose 1-" + strconv.Itoa(len(options)) + ": "
+	if len(options) == 1 {
+		ask = "Choose 1: "
+	}
+
+	var list strings.Builder
+
+	list.WriteString(question + "\n")
+
+	for i, option := range options {
+		fmt.Fprintf(&list, "  %d) %s\n", i+1, option)
+	}
+
+	prompt := list.String() + ask
+
+	for {
+		answer, err := s.prompt(ctx, question, prompt, flag, s.readLine)
+		if err != nil {
+			return "", err
+		}
+
+		answer = strings.TrimSpace(answer)
+		if i := slices.Index(options, answer); answer != "" && i >= 0 {
+			return options[i], nil
+		}
+
+		if n, convErr := strconv.Atoi(answer); convErr == nil && n >= 1 && n <= len(options) {
+			return options[n-1], nil
+		}
+
+		if s.session.inv.Answer != nil {
+			return "", fmt.Errorf("answer %q to %q is not one of the choices", answer, question)
+		}
+
+		prompt = ask
 	}
 }
 

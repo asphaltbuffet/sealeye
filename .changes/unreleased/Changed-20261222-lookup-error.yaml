@@ -1,0 +1,5 @@
+kind: Changed
+body: '`Source.Lookup` returns an error as a third result, so that a source can say a setting is set but unusable. `viperconfig` uses it to reject a table or list inside a map flag''s table. A custom `Source` has to return `nil` as that result.'
+time: 2026-12-22T12:00:00Z
+custom:
+  Issue: '#17'

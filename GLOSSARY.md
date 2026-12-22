@@ -30,3 +30,15 @@ _Avoid_: command group, category
 **Shared flag**:
 A flag that an app or a group declares once. It reaches only the commands under it whose input embeds its struct.
 _Avoid_: persistent flag, global flag, inherited flag
+
+**Source**:
+A lookup of settings, such as a config file, that fills in input a user didn't give on the command line.
+_Avoid_: origin (that names where one value came from, not the lookup)
+
+**Origin**:
+Where one input value came from: a flag, the environment, config, a prompt or the default.
+_Avoid_: provenance
+
+**Messages**:
+The wording sealeye itself prints, such as help headings and the text of errors. An app can replace it. A command's own help text and results are not messages.
+_Avoid_: strings, translations

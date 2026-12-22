@@ -83,3 +83,19 @@ func TestLogChecksItsArguments(t *testing.T) {
 		}
 	}
 }
+
+func TestLogPick(t *testing.T) {
+	t.Parallel()
+
+	for _, answer := range []string{"2", "sandbar"} {
+		got := sealeyetest.Run(t, newHarbor(), "log grey 3 --pick", sealeyetest.Answer("Which site?", answer))
+		if got.Code != 0 || got.Stdout != "logged 3 grey seals at sandbar\n" {
+			t.Errorf("%s: got %+v", answer, got)
+		}
+	}
+
+	got := sealeyetest.Run(t, newHarbor(), "log grey 3 --pick")
+	if got.Code != 2 || !strings.Contains(got.Stderr, "use --site") {
+		t.Errorf("in a pipe: got %+v", got)
+	}
+}
