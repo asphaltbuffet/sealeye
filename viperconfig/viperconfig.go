@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 
 	"github.com/spf13/cast"
@@ -99,6 +100,19 @@ func (s *source[T]) Lookup(key string) (sealeye.Value, bool) {
 
 // texts turns a setting into the text a flag would have been given.
 func texts(value any) []string {
+	if reflect.ValueOf(value).Kind() == reflect.Map {
+		if m, err := cast.ToStringMapStringE(value); err == nil {
+			entries := make([]string, 0, len(m))
+			for k, v := range m {
+				entries = append(entries, k+"="+v)
+			}
+
+			slices.Sort(entries)
+
+			return entries
+		}
+	}
+
 	if reflect.ValueOf(value).Kind() == reflect.Slice {
 		if list, err := cast.ToStringSliceE(value); err == nil {
 			return list

@@ -102,7 +102,7 @@ func TestSetValueDoesNotWriteThroughDefaults(t *testing.T) {
 func TestUnsupportedTypes(t *testing.T) {
 	t.Parallel()
 
-	for _, v := range []any{map[string]string{}, make(chan int), struct{}{}, [][]int{}, new(*int)} {
+	for _, v := range []any{map[int]string{}, make(chan int), struct{}{}, [][]int{}, new(*int)} {
 		if supported(reflect.TypeOf(v)) {
 			t.Errorf("%T should not be supported", v)
 		}

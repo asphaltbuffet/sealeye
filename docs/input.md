@@ -30,6 +30,7 @@ with an `UnmarshalText` method. The value that a field already has is its defaul
 | To get | Use |
 |---|---|
 | A flag that can be repeated | a slice field |
+| A flag that fills a map, as in `--label env=prod` | a `map[string]T` field, see [Maps](#maps) |
 | A flag that may be absent, which differs from zero | a pointer field |
 | A flag that counts its uses, such as `-vvv` | `b.Count` |
 | A boolean that `--no-name` turns off, shown as `--[no-]name` | `.Negatable()` |
@@ -117,6 +118,32 @@ The `B` is required, because tools disagree about what `10M` means. `10M` is an 
 `Min`, `Max` and `Range` work with `Bytes`. Help shows the type as `size`. Help and messages print a size in the
 largest unit that holds it exactly, so a default of 10,000,000 shows as `10MB`, and what is printed reads back as the
 same size.
+
+## Maps
+
+A `map[string]T` field, where `T` is any single value above, fills from flags such as
+`--header x-team=seals --header x-key=abc`. Harbor's `share` takes the headers of a webhook this way:
+
+<!-- harbor: share.go -->
+```go
+b.Flag(&in.Headers, "header", "", "a header to send with the webhook, as name=value; can be repeated").
+	Env("HARBOR_HEADERS")
+```
+
+<!-- harbor -->
+```console
+$ harbor share --webhook https://example.org/hook --header x-team=seals --header x-key=a=b
+shared the sightings with https://example.org/hook with x-key=a=b, x-team=seals
+```
+
+- Each use adds one entry, split at the first `=`, so a value may contain `=`.
+- The first use replaces the default, as for slices. A default map is never written to.
+- An environment variable is split at commas, as in `HARBOR_HEADERS=a=1,b=2`. The command line isn't.
+- A config file may give a table, as in `[headers]`, or a list of `key=value` entries, and `viperconfig` reads both.
+- A value without `=`, an empty key, a key given twice in one source or a value that isn't a valid `T` is a usage
+  error that names the entry.
+
+Help shows the type as `key=value` and prints a default in key order, as in `(default env=dev,zone=a)`.
 
 ## Naming and relating flags
 

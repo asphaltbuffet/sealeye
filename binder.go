@@ -102,9 +102,10 @@ type form []ArgSpec
 // Supported types are strings, booleans, numbers, [time.Duration] (which also
 // reads days and weeks), [time.Time] (which reads dates), [Bytes] (which reads
 // sizes such as 10MB), types with
-// an UnmarshalText method, and pointers to or slices of those. A pointer stays
-// nil when nothing sets it. A slice flag can be repeated, and its first use
-// replaces the default.
+// an UnmarshalText method, and pointers to, slices of or maps from strings to
+// those. A pointer stays nil when nothing sets it. A slice or map flag can be
+// repeated, and its first use replaces the default. Each use of a map flag adds
+// one entry, as in --label env=prod.
 func (b *Binder) Flag[T any](p *T, name, short, help string, rules ...Rule[T]) *FlagSpec {
 	f := &FlagSpec{field: newField(p, rules), name: name, short: short, help: help}
 	b.flags = append(b.flags, f)
@@ -291,6 +292,16 @@ func newField[T any](p *T, rules []Rule[T]) field {
 
 func formatValue(v reflect.Value) string {
 	switch {
+	case isMap(v.Type()):
+		entries := make([]string, 0, v.Len())
+
+		for iter := v.MapRange(); iter.Next(); {
+			entries = append(entries, iter.Key().String()+"="+formatValue(iter.Value()))
+		}
+
+		slices.Sort(entries) // a fixed order, whatever the map does
+
+		return strings.Join(entries, ",")
 	case isList(v.Type()):
 		texts := make([]string, v.Len())
 		for i := range texts {

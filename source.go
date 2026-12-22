@@ -67,7 +67,7 @@ func (s *session) fillFromEnv(f *FlagSpec) string {
 		}
 
 		texts := []string{value}
-		if isList(f.target.Type()) {
+		if repeats(f.target.Type()) {
 			texts = strings.Split(value, ",")
 		}
 

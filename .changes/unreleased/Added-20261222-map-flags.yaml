@@ -1,0 +1,5 @@
+kind: Added
+body: 'A flag can fill a `map[string]T`, as in `--label env=prod --label tier=web`. Each use adds one entry, split at the first `=`, and the first use replaces the default. An environment variable is split at commas, and a config table fills the flag through `viperconfig`. A value without `=`, an empty key or a key given twice is a usage error. Help shows the type as `key=value`.'
+time: 2026-12-22T11:30:00Z
+custom:
+  Issue: '#17'

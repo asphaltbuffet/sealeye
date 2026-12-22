@@ -225,7 +225,7 @@ func (s *session) fillFlags(b *Binder) []string {
 func (f *FlagSpec) fillGiven(c conv) string {
 	texts := f.texts
 
-	if !isList(f.target.Type()) && len(texts) > 1 {
+	if !repeats(f.target.Type()) && len(texts) > 1 {
 		texts = texts[len(texts)-1:] // the last use wins
 	}
 
