@@ -1,5 +1,0 @@
-kind: Added
-body: '`.Negatable()` lets a boolean flag be turned off with `--no-name`. Help shows it as `--[no-]name`, and completion offers both forms.'
-time: 2026-12-20T14:00:00Z
-custom:
-  Issue: '#10'

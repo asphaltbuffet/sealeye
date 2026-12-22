@@ -1,5 +1,0 @@
-kind: Changed
-body: '**Breaking:** a `Suggest` function returns `[]sealeye.Suggestion{Value, Help}` instead of `[]string`. Zsh and fish show `Help` beside the value.'
-time: 2026-12-21T10:00:00Z
-custom:
-  Issue: '#8'

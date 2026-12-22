@@ -1,5 +1,0 @@
-kind: Added
-body: 'An unknown flag or command that starts a real name lists up to three of them, as in `unknown flag --verb (did you mean --verbose or --verbatim?)`.'
-time: 2026-12-21T10:01:00Z
-custom:
-  Issue: '#16'
