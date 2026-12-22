@@ -32,7 +32,7 @@ func writeYAML(out *bytes.Buffer, v reflect.Value, indent int) {
 			f := v.Type().Field(i)
 			name, opts, _ := strings.Cut(f.Tag.Get("json"), ",")
 
-			if opts == "omitempty" && v.Field(i).IsZero() {
+			if opts == "omitempty" && isEmpty(v.Field(i)) {
 				continue
 			}
 
@@ -79,7 +79,7 @@ func yamlScalar(v reflect.Value) (string, bool) {
 		enc.SetEscapeHTML(false)
 		_ = enc.Encode(v.String()) // a string always encodes
 
-		return strings.TrimSuffix(b.String(), "\n"), true
+		return yamlControls.Replace(strings.TrimSuffix(b.String(), "\n")), true
 	case reflect.Bool:
 		if v.Bool() {
 			return "true", true
@@ -90,3 +90,21 @@ func yamlScalar(v reflect.Value) (string, bool) {
 		return "", false
 	}
 }
+
+// isEmpty reports what encoding/json leaves out for omitempty.
+func isEmpty(v reflect.Value) bool {
+	if v.Kind() == reflect.Slice {
+		return v.Len() == 0
+	}
+
+	return v.IsZero()
+}
+
+// yamlControls escapes the characters that JSON writes as they are and YAML
+// rejects or reads as a line break.
+var yamlControls = strings.NewReplacer(
+	"\u0085",
+	`\u0085`,
+	"\u007f",
+	`\u007f`,
+) //nolint:gochecknoglobals // a constant table

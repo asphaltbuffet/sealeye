@@ -237,7 +237,8 @@ func mdCode(text string) string {
 	text = strings.ReplaceAll(text, "\n", " ")
 	fence := strings.Repeat("`", longestRun(text, '`')+1)
 
-	if strings.HasPrefix(text, "`") || strings.HasSuffix(text, "`") {
+	padded := strings.HasPrefix(text, " ") && strings.HasSuffix(text, " ") && strings.TrimSpace(text) != ""
+	if padded || strings.HasPrefix(text, "`") || strings.HasSuffix(text, "`") {
 		text = " " + text + " "
 	}
 

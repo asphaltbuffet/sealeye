@@ -88,7 +88,7 @@ func main() {
 | `ReST(app)` | the same as `.rst` pages, linked with the `:doc:` role of Sphinx |
 | `YAML(app)`, `JSON(app)` | one document that describes the whole app |
 
-`Markdown` and `ReST` return `sealeyedoc.Files`, and its `Write(dir)` makes the directory and the files. Every page covers the command's sections, its flags with their defaults, choices and environment variables, the flags it inherits from the app and its groups, and the rules between flags. Hidden commands and flags are left out. The same app always gives the same files, with no dates or version numbers. Text from the app is escaped, so a `*` or `|` in a help text shows as it is.
+`Markdown` and `ReST` return `sealeyedoc.Files`, and its `Write(dir)` makes the directory and the files. It replaces files with the same names and leaves the others, so pages of a command that you removed or hid stay: empty the directory first, if the generator owns it. A page is named after the command's path with each character other than a letter, digit, `-` or `.` replaced by `_`, so `demo a_b` and `demo a b` would share a name; avoid such names. Every page covers the command's sections, its flags with their defaults, choices and environment variables, the flags it inherits from the app and its groups, and the rules between flags. Hidden commands and flags are left out. The same app always gives the same files, with no dates or version numbers. Text from the app is escaped, so a `*` or `|` in a help text shows as it is.
 
 YAML and JSON use the same field names. `sealeyedoc.Describe(app)` returns the data they encode, and the tags of `sealeyedoc.Document` name the fields:
 
@@ -97,7 +97,7 @@ YAML and JSON use the same field names. `sealeyedoc.Describe(app)` returns the d
 | `name`, `commands` | the app's name, and one entry for the app itself and each command and group |
 | `path`, `short`, `long`, `usage` | what the help page says; `usage` is a list of lines |
 | `deprecated`, `aliases`, `examples` | as in help; examples include the app's name |
-| `commands`, `sections` | the commands on the page, by section title or outside any |
+| `commands`, `sections` | the commands on the page that are outside any section, and the sections, each with a `title` and its `commands` |
 | `arguments`, `flags`, `global_flags` | entries with `name`, `short_name`, `type`, `help`, `default`, `required`, `choices`, `env`, `negatable`, `aliases` and `deprecated` |
 | `exclusive`, `together`, `at_least_one` | sets of flag names that are rules between flags |
 

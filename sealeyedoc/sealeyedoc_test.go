@@ -305,3 +305,75 @@ func linkTargets(line, ext string) []string {
 		targets, rest = append(targets, strings.TrimSuffix(target, ">")+ext), remainder
 	}
 }
+
+type edgeInput struct{ Pad string }
+
+// edgeApp holds text that formats can get wrong.
+func edgeApp() *sealeye.App {
+	edge := &sealeye.Command[edgeInput, sealeye.None]{
+		Name:     "edge",
+		Short:    "next\u0085line del\u007f end",
+		Examples: []string{"edge one\ntwo --more"},
+		Input: func(b *sealeye.Binder, in *edgeInput) {
+			in.Pad = "  x  "
+			b.Flag(&in.Pad, "pad", "", "padded", sealeye.OneOf("  x  ", "y"))
+		},
+		Run: func(context.Context, *sealeye.IO, edgeInput) (sealeye.None, error) { return sealeye.None{}, nil },
+	}
+
+	return &sealeye.App{Name: "demo", Short: "edges", Commands: sealeye.Commands{edge}}
+}
+
+func TestMarkdownKeepsPaddingOfValues(t *testing.T) {
+	t.Parallel()
+
+	got := string(sealeyedoc.Markdown(edgeApp())["demo_edge.md"])
+	if !strings.Contains(got, "Default: `   x   `") {
+		t.Errorf("the default lost its spaces:\n%s", got)
+	}
+}
+
+func TestReSTKeepsPaddingOfValues(t *testing.T) {
+	t.Parallel()
+
+	got := string(sealeyedoc.ReST(edgeApp())["demo_edge.rst"])
+	if !strings.Contains(got, "Default: ``\"  x  \"``") {
+		t.Errorf("the default lost its spaces:\n%s", got)
+	}
+}
+
+func TestReSTIndentsEveryLineOfALiteralBlock(t *testing.T) {
+	t.Parallel()
+
+	got := string(sealeyedoc.ReST(edgeApp())["demo_edge.rst"])
+	if !strings.Contains(got, "    demo edge one\n    two --more") {
+		t.Errorf("a line left the literal block:\n%s", got)
+	}
+}
+
+func TestYAMLKeepsTextAndLeavesOutEmptyLists(t *testing.T) {
+	t.Parallel()
+
+	j, err := sealeyedoc.JSON(edgeApp())
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	y, err := sealeyedoc.YAML(edgeApp())
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	var fromJSON, fromYAML any
+	if err = json.Unmarshal(j, &fromJSON); err != nil {
+		t.Fatal(err)
+	}
+
+	if err = yaml.Unmarshal(y, &fromYAML); err != nil {
+		t.Fatal(err)
+	}
+
+	if !reflect.DeepEqual(fromJSON, fromYAML) {
+		t.Errorf("JSON and YAML differ\nJSON: %v\nYAML: %v", fromJSON, fromYAML)
+	}
+}

@@ -187,11 +187,14 @@ func (p *mdPage) literalBlock(lines []string) {
 		return
 	}
 
-	indented := make([]string, len(lines))
-	for i, l := range lines {
+	var indented []string
+
+	for l := range strings.SplitSeq(strings.Join(lines, "\n"), "\n") {
 		if l != "" {
-			indented[i] = "    " + l
+			l = "    " + l
 		}
+
+		indented = append(indented, l)
 	}
 
 	p.add("::\n\n" + strings.Join(indented, "\n"))
@@ -223,9 +226,13 @@ func restCodes(values []string) []string {
 // restCode writes text as an inline literal. If that can't hold it, the text is
 // written plain.
 func restCode(text string) string {
-	text = strings.Join(strings.Fields(text), " ")
+	text = strings.ReplaceAll(text, "\n", " ")
 	if text == "" || strings.Contains(text, "`") || strings.HasSuffix(text, `\`) {
-		return restEscape(text)
+		return restLine(text)
+	}
+
+	if text != strings.TrimSpace(text) {
+		text = `"` + text + `"` // a literal can't start or end with space
 	}
 
 	return "``" + text + "``"
