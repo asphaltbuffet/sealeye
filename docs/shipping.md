@@ -44,7 +44,7 @@ Each `sealeye.Suggestion` has a `Value` and an optional `Help`. Zsh and fish sho
 ![Pressing Tab after harbor list --date offers the days with a sighting count, then fewer after --site sandbar](images/complete.gif)
 
 Tab opens the config file only if a `Suggest` function asks for it with `io.Source()`. It offers file names only for
-flags and arguments marked with `.Files()`.
+flags and arguments marked with `.Files()`, and for those of type `sealeye.Path` or `sealeye.File`.
 
 `sealeyetest.Complete` [tests what Tab offers](testing.md#completion).
 
