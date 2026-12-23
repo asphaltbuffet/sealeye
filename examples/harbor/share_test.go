@@ -76,3 +76,44 @@ func TestShare(t *testing.T) {
 		})
 	}
 }
+
+func TestShareAttachChecksTheDirectory(t *testing.T) {
+	t.Parallel()
+
+	files := sealeyetest.WithFiles(sealeyetest.NewFiles(map[string]string{"/photos/seal.jpg": "", "/notes.txt": ""}))
+
+	tests := []struct {
+		name, line, stdout, stderr string
+		code                       int
+	}{
+		{name: "a directory", line: "share --email me@example.org --attach /photos",
+			stdout: "shared the sightings with me@example.org with the photos in /photos\n"},
+		{name: "a file", line: "share --email me@example.org --attach /notes.txt", code: 2,
+			stderr: "--attach"},
+		{name: "nothing there", line: "share --email me@example.org --attach /nope", code: 2,
+			stderr: "does not exist"},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
+			got := sealeyetest.Run(t, newHarbor(), test.line, files)
+			if got.Code != test.code || got.Stdout != test.stdout || !strings.Contains(got.Stderr, test.stderr) {
+				t.Errorf("got %+v", got)
+			}
+		})
+	}
+}
+
+func TestLogbookIsNotOpenedByTheCommands(t *testing.T) {
+	t.Parallel()
+
+	// A File is opened only when a handler asks, and these handlers never do, so
+	// even "-" leaves standard input alone.
+	got := sealeyetest.Run(t, newHarbor(), "list --logbook -", sealeyetest.Stdin("never read"),
+		sealeyetest.WithFiles(sealeyetest.NewFiles(nil)))
+	if got.Code != 0 {
+		t.Errorf("got %+v", got)
+	}
+}

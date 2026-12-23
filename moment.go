@@ -14,6 +14,8 @@ type conv struct {
 	now func() time.Time // the run's one "now"; nil means the clock
 	loc *time.Location   // local time; nil means [time.Local]
 	cli bool             // the text was typed on the command line
+
+	files Files // what path rules look at; nil means they accept everything
 }
 
 const (

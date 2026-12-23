@@ -22,6 +22,7 @@ type shareInput struct {
 	Headers        map[string]string
 	Insecure       bool
 	MaxSize        sealeye.Bytes
+	Attach         sealeye.Path
 }
 
 func newShare() *sealeye.Command[shareInput, string] {
@@ -43,6 +44,7 @@ func newShare() *sealeye.Command[shareInput, string] {
 			b.Flag(&in.Insecure, "insecure", "", "allow a webhook over http").Deprecated("webhooks must use https")
 			b.Flag(&in.MaxSize, "max-size", "", "the largest attachment to send",
 				sealeye.Range(smallestAttachment, largestAttachment))
+			b.Flag(&in.Attach, "attach", "", "a directory of photos to send with them", sealeye.Dir())
 			b.AtLeastOne("email", "webhook")
 			b.Together("user", "password")
 		},
@@ -67,6 +69,10 @@ func share(_ context.Context, _ *sealeye.IO, in shareInput) (string, error) {
 
 	if in.User != "" {
 		text += " as " + in.User
+	}
+
+	if in.Attach != "" {
+		text += " with the photos in " + string(in.Attach)
 	}
 
 	if len(in.Headers) > 0 {

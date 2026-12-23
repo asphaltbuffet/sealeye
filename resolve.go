@@ -104,6 +104,8 @@ func (s *session) resolve() (any, error) {
 		problems = found
 	}
 
+	problems = append(problems, s.unsetDefaults(b, readConfig)...)
+
 	for _, f := range b.flags {
 		if f.required && !f.set && (readConfig || f.config == "") {
 			problems = append(problems, f.label()+" is required")
@@ -188,6 +190,12 @@ func fillForm(f form, args []string, c conv) []string {
 		}
 	}
 
+	for i := len(args); i < len(f); i++ {
+		if problem := f[i].checkDefault(c, f[i].label()); problem != "" {
+			problems = append(problems, problem)
+		}
+	}
+
 	return problems
 }
 
@@ -266,7 +274,7 @@ func (f field) fill(c conv, label string, texts []string, origin string) string 
 
 	err := setValue(f.target, texts, c)
 	if err == nil {
-		err = f.check()
+		err = f.check(c.files)
 	}
 
 	if v, ok := errors.AsType[*valueError](err); ok {
@@ -401,4 +409,51 @@ func (s *session) configClash() string {
 	}
 
 	return joinLabels([]string{g.configFlag.label(), g.noConfigFlag.label()}) + " cannot be used together"
+}
+
+// checkDefault checks a default that nothing replaced. App.Check does this too,
+// but without files, so only now can a rule that looks at the disk see it.
+func (f field) checkDefault(c conv, label string) string {
+	if f.def == "" || c.files == nil {
+		return ""
+	}
+
+	err := f.check(c.files)
+	if err == nil {
+		return ""
+	}
+
+	text := f.def
+	if !isNumber(text) {
+		text = strconv.Quote(text)
+	}
+
+	return label + " " + text + " (from default) " + err.Error()
+}
+
+// checkUnsetDefault is checkDefault for a flag that no source gave a value.
+func (f *FlagSpec) checkUnsetDefault(c conv) string {
+	if f.set {
+		return ""
+	}
+
+	return f.checkDefault(c, f.label())
+}
+
+// unsetDefaults checks the defaults of the flags that no source gave a value,
+// once the command line and config are known to be sound.
+func (s *session) unsetDefaults(b *Binder, ready bool) []string {
+	var problems []string
+
+	if !ready {
+		return nil
+	}
+
+	for _, f := range b.flags {
+		if problem := f.checkUnsetDefault(s.conv()); problem != "" {
+			problems = append(problems, problem)
+		}
+	}
+
+	return problems
 }

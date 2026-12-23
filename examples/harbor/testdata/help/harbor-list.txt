@@ -14,7 +14,7 @@ Examples:
 Flags:
       --date DATE             only this day
       --[no-]header           print the column names (default true)
-      --logbook string        the file of sightings (default harbor.log) [$HARBOR_LOGBOOK]
+      --logbook file          the file of sightings (default harbor.log) [$HARBOR_LOGBOOK]
   -m, --min, --at-least int   only sightings of at least this many seals (default 1)
       --since date            only this day and later, such as 2026-05-03 or yesterday
       --site strings          only this site; can be repeated (north-pier, sandbar, kelp-point, fog-rock)

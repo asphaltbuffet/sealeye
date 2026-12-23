@@ -1,0 +1,5 @@
+kind: Added
+body: '`sealeye.Path` and `sealeye.File` are value types for places on disk. A `Path` can be checked with `Exists`, `Dir`, `NotDir` and `Readable`, through `IO.Files`, including a default that nothing replaces. A `File` is opened lazily, by `Open` or `Create` in the handler, and `-` means standard input or output. Both make a shell offer file names, and both run in memory under `sealeyetest`.'
+time: 2026-12-23T13:00:00.000000000-05:00
+custom:
+    Issue: '#45'

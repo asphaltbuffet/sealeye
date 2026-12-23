@@ -285,7 +285,7 @@ func (c *checker) field(path, kind, label string, f field) {
 	}
 
 	if f.def != "" {
-		if err := f.check(); err != nil {
+		if err := f.check(nil); err != nil {
 			c.addf(path, "default for %s %w", label, err)
 		}
 	}

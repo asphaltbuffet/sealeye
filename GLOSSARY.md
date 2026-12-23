@@ -54,3 +54,11 @@ _Avoid_: strings, translations
 **Files**:
 How a command reads and writes files. The real process supplies one, and a test supplies an in-memory one, so a command never touches the disk itself.
 _Avoid_: filesystem, FS
+
+**Path**:
+A value that names a location. It stays as the user typed it, and it may be checked against **Files** when the input is filled.
+_Avoid_: filepath
+
+**File**:
+A value that names a location, opened only when a handler asks and never while the input is read. Not the same as **Files**, which is what does the opening.
+_Avoid_: handle

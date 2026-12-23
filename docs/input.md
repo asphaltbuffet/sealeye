@@ -24,7 +24,7 @@ b.Flag(&in.Site, "site", "", "where you saw them", sealeye.OneOf(allSites()...))
 b.Flag(&in.Yes, "yes", "y", "don't ask about large counts")
 ```
 
-The type of a field decides what a flag or argument accepts: a string, boolean, number, `time.Duration`, `time.Time` (see [Durations and dates](#durations-and-dates)), `sealeye.Bytes` (see [Sizes](#sizes)), or a type
+The type of a field decides what a flag or argument accepts: a string, boolean, number, `time.Duration`, `time.Time` (see [Durations and dates](#durations-and-dates)), `sealeye.Bytes` (see [Sizes](#sizes)), `sealeye.Path` or `sealeye.File` (see [Paths and files](#paths-and-files)), or a type
 with an `UnmarshalText` method. The value that a field already has is its default, like `in.Site` here.
 
 | To get | Use |
@@ -130,6 +130,33 @@ The `B` is required, because tools disagree about what `10M` means. `10M` is an 
 largest unit that holds it exactly, so a default of 10,000,000 shows as `10MB`, and what is printed reads back as the
 same size.
 
+## Paths and files
+
+`sealeye.Path` and `sealeye.File` are strings that name a place. Both keep the text as typed, and a relative one is
+relative to the directory the program started in. Both work as flags, as arguments, in lists such as `[]sealeye.File`,
+and from the environment, config and defaults. A map of them is an error. A shell offers file names for them without a
+call to `.Files()`, and help shows the types as `path` and `file`.
+
+A `Path` is checked, if you ask for it, when the input is read. The rules are `Exists`, `Dir`, `NotDir` and `Readable`.
+They look through `IO.Files`, so a test checks them in memory. Harbor's `share` can attach a directory of photos:
+
+<!-- harbor: share.go -->
+```go
+b.Flag(&in.Attach, "attach", "", "a directory of photos to send with them", sealeye.Dir())
+```
+
+A path that fails says why, as in `--attach "/notes.txt" is not a directory`. A `Path` with no rule isn't checked. A default that nothing replaces is checked too, after the sources are read, and its message ends in `(from default)`. Completion never checks, so a Tab doesn't wait on the disk.
+
+A `File` is a name that a handler opens when it needs the contents. **It opens lazily.** Reading the input never
+touches the file: not to check that it exists, not to create it. A flag that isn't used, or a handler that doesn't get
+as far as the file, leaves it alone. The handler calls `in.Src.Open(io)` to read and `in.Dst.Create(io)` to write, and
+closes what it gets. A failure arrives from there, as a `*fs.PathError`, not as a usage error. To fail early, declare a
+`Path` with `Exists()` instead.
+
+The name `-` means standard input for `Open` and standard output for `Create`. Closing those leaves the stream open. A handler that writes to `-` itself should return `sealeye.None`, because a result it returns would be written to the same stream.
+Harbor's `--logbook` is a `File`, and its commands never open it, so even `--logbook -` doesn't read standard input.
+Tests supply the files with `sealeyetest.WithFiles` and standard input with `sealeyetest.Stdin`.
+
 ## Maps
 
 A `map[string]T` field, where `T` is any single value above, fills from flags such as
@@ -216,16 +243,15 @@ shares `--logbook`:
 <!-- harbor: logbook.go -->
 ```go
 type Logbook struct {
-	Path string
+	File sealeye.File
 }
 
 func shareLogbook() *sealeye.SharedFlags {
 	return sealeye.Share(func(b *sealeye.Binder, in *Logbook) {
-		in.Path = "harbor.log"
-		b.Flag(&in.Path, "logbook", "", "the file of sightings").
+		in.File = "harbor.log"
+		b.Flag(&in.File, "logbook", "", "the file of sightings").
 			Env("HARBOR_LOGBOOK").
-			Config("logbook").
-			Files()
+			Config("logbook")
 	})
 }
 ```

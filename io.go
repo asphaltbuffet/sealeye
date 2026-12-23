@@ -37,12 +37,7 @@ func NewIO(inv Invocation) *IO {
 func (s *session) newIO() *IO {
 	streams := &IO{In: s.inv.Stdin, Out: s.inv.Stdout, Err: s.inv.Stderr, session: s}
 
-	files := s.inv.Files
-	if files == nil {
-		files = noFiles{}
-	}
-
-	streams.Files = relativeFiles{files: files, dir: s.inv.Dir}
+	streams.Files = s.files()
 
 	if streams.In == nil {
 		streams.In = strings.NewReader("")
@@ -130,4 +125,14 @@ func (s *IO) Warn(format string, args ...any) {
 		prefix := s.session.styler(s.session.inv.StderrTTY)(RoleWarning, "warning:")
 		fmt.Fprintf(s.Err, "%s %s\n", prefix, fmt.Sprintf(format, args...))
 	}
+}
+
+// files is what the program supplies, with relative paths made absolute.
+func (s *session) files() Files {
+	files := s.inv.Files
+	if files == nil {
+		files = noFiles{}
+	}
+
+	return relativeFiles{files: files, dir: s.inv.Dir}
 }

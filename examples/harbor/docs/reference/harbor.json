@@ -113,7 +113,7 @@
         },
         {
           "name": "logbook",
-          "type": "string",
+          "type": "file",
           "help": "the file of sightings",
           "default": "harbor.log",
           "env": [
@@ -288,7 +288,7 @@
       "flags": [
         {
           "name": "logbook",
-          "type": "string",
+          "type": "file",
           "help": "the file of sightings",
           "default": "harbor.log",
           "env": [
@@ -364,6 +364,11 @@
         "harbor share --webhook https://example.org/hook --user ann --password secret"
       ],
       "flags": [
+        {
+          "name": "attach",
+          "type": "path",
+          "help": "a directory of photos to send with them"
+        },
         {
           "name": "email",
           "type": "string",
