@@ -3,6 +3,7 @@ package sealeye_test
 import (
 	"errors"
 	"io/fs"
+	"path/filepath"
 	"testing"
 
 	"github.com/asphaltbuffet/sealeye"
@@ -90,5 +91,19 @@ func TestFilesRelativeDirIsRejected(t *testing.T) {
 
 	if len(files.paths) != 0 {
 		t.Errorf("a relative path reached Files as %q", files.paths)
+	}
+}
+
+func TestFilesRelativePathKeepsItsTrailingSeparator(t *testing.T) {
+	t.Parallel()
+
+	files := &spy{}
+	io := sealeye.NewIO(sealeye.Invocation{Files: files, Dir: "/work"})
+
+	_, _ = io.Files.Stat("d" + string(filepath.Separator))
+
+	want := filepath.FromSlash("/work/d") + string(filepath.Separator)
+	if len(files.paths) != 1 || files.paths[0] != want {
+		t.Errorf("Files got %q, want [%q]", files.paths, want)
 	}
 }

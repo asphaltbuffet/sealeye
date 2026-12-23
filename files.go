@@ -81,7 +81,14 @@ func (r relativeFiles) abs(op, path string) (string, error) {
 		return "", &fs.PathError{Op: op, Path: path, Err: errNoDir}
 	}
 
-	return filepath.Join(r.dir, path), nil
+	joined := filepath.Join(r.dir, path)
+
+	// Join drops a trailing separator, which says that the path is a directory.
+	if hasSeparatorSuffix(path) && !hasSeparatorSuffix(joined) {
+		joined += string(filepath.Separator)
+	}
+
+	return joined, nil
 }
 
 func (r relativeFiles) Open(path string) (fs.File, error) {
@@ -133,4 +140,8 @@ func (r relativeFiles) MkdirAll(path string, perm fs.FileMode) error {
 // disk. On Windows "/work" has no drive, yet it can be a working directory.
 func rooted(path string) bool {
 	return filepath.IsAbs(path) || strings.HasPrefix(path, "/") || strings.HasPrefix(path, string(filepath.Separator))
+}
+
+func hasSeparatorSuffix(path string) bool {
+	return strings.HasSuffix(path, "/") || strings.HasSuffix(path, string(filepath.Separator))
 }

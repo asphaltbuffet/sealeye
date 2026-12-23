@@ -376,3 +376,17 @@ func TestFilesClosedHandlesFail(t *testing.T) {
 		t.Errorf("write after Close: got %v, want fs.ErrClosed", err)
 	}
 }
+
+func TestFilesCreateWithTrailingSeparatorFails(t *testing.T) {
+	t.Parallel()
+
+	files := sealeyetest.NewFiles(map[string]string{"/f": "keep"})
+
+	if _, err := files.Create(filepath.FromSlash("/f")+string(filepath.Separator), 0o644); err == nil {
+		t.Error("got nil, want an error")
+	}
+
+	if got, _ := files.Read("/f"); got != "keep" {
+		t.Errorf("the file now holds %q", got)
+	}
+}

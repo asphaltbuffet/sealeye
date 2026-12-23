@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"io"
 	"io/fs"
+	"math"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -15,7 +16,8 @@ import (
 // Files is a [sealeye.Files] in memory. It fails where the disk does: a file
 // can't be created in a directory that doesn't exist, and a directory that has
 // something in it can't be removed. Its directories are implied by the paths of
-// the files below them. It is safe for concurrent use.
+// the files below them. It is safe for concurrent use. A file opened for
+// reading shows what it held at the time of Open.
 type Files struct {
 	mu    sync.Mutex
 	nodes map[string]*node
@@ -78,7 +80,7 @@ func (f *Files) find(op, raw string) (string, *node, error) {
 		return path, nil, &fs.PathError{Op: op, Path: path, Err: fs.ErrNotExist}
 	}
 
-	if !n.dir && strings.HasSuffix(raw, string(filepath.Separator)) {
+	if !n.dir && hasSeparatorSuffix(raw) {
 		return path, nil, &fs.PathError{Op: op, Path: path, Err: errNotDir}
 	}
 
@@ -146,6 +148,11 @@ func (f *Files) Create(raw string, perm fs.FileMode) (io.WriteCloser, error) {
 	defer f.mu.Unlock()
 
 	path := filepath.Clean(raw)
+
+	// A trailing separator names a directory, which can't be created as a file.
+	if hasSeparatorSuffix(raw) {
+		return nil, &fs.PathError{Op: opOpen, Path: path, Err: errIsDir}
+	}
 
 	if err := f.checkAncestors(opOpen, path); err != nil {
 		return nil, err
@@ -250,6 +257,7 @@ var (
 	errIsDir    = &fsError{text: "is a directory"}
 	errNotEmpty = &fsError{text: "directory not empty", is: fs.ErrExist}
 	errBusy     = &fsError{text: "device or resource busy"}
+	errTooBig   = &fsError{text: "file too large"}
 )
 
 func (n *node) info(path string) fs.FileInfo {
@@ -272,6 +280,10 @@ func (w *writer) Write(p []byte) (int, error) {
 
 	if w.closed {
 		return 0, &fs.PathError{Op: "write", Path: w.path, Err: fs.ErrClosed}
+	}
+
+	if len(p) > math.MaxInt32-w.offset {
+		return 0, &fs.PathError{Op: "write", Path: w.path, Err: errTooBig}
 	}
 
 	end := w.offset + len(p)
@@ -350,4 +362,8 @@ func (i info) Mode() fs.FileMode {
 	}
 
 	return i.mode
+}
+
+func hasSeparatorSuffix(path string) bool {
+	return strings.HasSuffix(path, "/") || strings.HasSuffix(path, string(filepath.Separator))
 }
