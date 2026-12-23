@@ -1,0 +1,15 @@
+{
+  "$schema": "https://context7.com/schema/context7.json",
+  "projectTitle": "Sealeye",
+  "description": "A Go library for building command-line programs. Commands declare typed inputs and return results, and Sealeye handles parsing, config, help, completion and manual pages.",
+  "folders": ["docs"],
+  "excludeFolders": ["docs/adr", "docs/agents", "docs/superpowers", "docs/images", "docs/tapes"],
+  "rules": [
+    "Sealeye isn't built on Cobra. Don't use Cobra's API or patterns with it. The guide \"Coming from Cobra\" shows the equivalents.",
+    "Declare flags and arguments in `Input`, where they fill fields of the input struct. Don't read them from `args` or package variables.",
+    "Return the result from `Run`; don't print it. Use `io.Status` and `io.Warn` for messages.",
+    "In a handler, use the `*sealeye.IO` it receives, not `os.Stdout`, `os.Stdin` or `os.Getenv`.",
+    "Test commands with the `sealeyetest` package, and call `sealeyetest.Check` on the app in one test.",
+    "Sealeye needs Go 1.27 or later: `Binder.Flag` is a generic method. For exact signatures, run `go doc github.com/asphaltbuffet/sealeye`."
+  ]
+}

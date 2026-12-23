@@ -22,3 +22,18 @@ jobs:
           notes=".changes/$GITHUB_REF_NAME.md"
           test -s "$notes"
           gh release create "$GITHUB_REF_NAME" --verify-tag --title "$GITHUB_REF_NAME" --notes-file "$notes"
+      # Ask Context7 to read the docs again. A missing secret or a failed
+      # refresh warns but doesn't fail the release.
+      - env:
+          CONTEXT7_API_KEY: ${{ secrets.CONTEXT7_API_KEY }}
+        run: |
+          if [ -z "$CONTEXT7_API_KEY" ]; then
+            echo "::warning::CONTEXT7_API_KEY is not set; Context7 was not refreshed"
+            exit 0
+          fi
+          curl --silent --show-error --fail --max-time 60 \
+            --request POST https://context7.com/api/v1/refresh \
+            --header "Authorization: Bearer $CONTEXT7_API_KEY" \
+            --header "Content-Type: application/json" \
+            --data '{"libraryName": "/asphaltbuffet/sealeye"}' \
+            || echo "::warning::Context7 refresh failed"
