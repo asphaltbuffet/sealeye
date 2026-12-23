@@ -6,6 +6,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [0.2.0] - 2026-12-23
+
+### Added
+
+- The `sealeyedoc` package writes reference documentation for `go generate`: Markdown and ReST pages, one for each command and group, and one YAML or JSON file for the whole app. Hidden commands and flags are left out, and the output holds no dates. [#23]
+- `Binder.AfterDashes` keeps the arguments after `--` in a field of their own, unread and in order, for a command that starts another program. They do not count when argument shapes are matched, the usage line shows them, and an unknown flag on such a command says to put it after `--`. Completion offers nothing after `--`. [#11]
+- Every app with a `Config` has a built-in `--no-config` flag, and `HARBOR_NO_CONFIG` style variables, that skip the config file for one run. `IO.Source` then returns an empty `sealeye.EmptySource`, `viperconfig.From` returns an empty Viper and `viperconfig.Unwrap` returns `viperconfig.ErrSkipped`. A source that the host injected stays in force. `Builtins.NoConfig` renames or removes the flag, and it cannot be used with the flag that chooses a config file. [#9]
+- A group can name one of its commands in `Group.Default`, and `harbor charts` then runs it. A word that names no command is still an error, and `App.Check` rejects a default that is missing, a group, hidden or takes arguments. [#26]
+- A command reads and writes files through `io.Files`, so that a test can fake them. A program uses the disk and relative paths mean the directory it started in; `sealeyetest.WithFiles` supplies `sealeyetest.NewFiles`, which keeps files in memory and fails where the disk does. [#40]
+- `sealeye.Path` and `sealeye.File` are value types for places on disk. A `Path` can be checked with `Exists`, `Dir`, `NotDir` and `Readable`, through `IO.Files`, including a default that nothing replaces. A `File` is opened lazily, by `Open` or `Create` in the handler, and `-` means standard input or output. Both make a shell offer file names, and both run in memory under `sealeyetest`. [#45]
+
+[0.2.0]: https://github.com/asphaltbuffet/sealeye/compare/v0.1.0...v0.2.0
+
+
 ## [0.1.0] - 2026-12-22
 
 ### Added

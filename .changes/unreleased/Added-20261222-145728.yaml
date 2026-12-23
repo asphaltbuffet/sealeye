@@ -1,5 +1,0 @@
-kind: Added
-body: 'The `sealeyedoc` package writes reference documentation for `go generate`: Markdown and ReST pages, one for each command and group, and one YAML or JSON file for the whole app. Hidden commands and flags are left out, and the output holds no dates.'
-time: 2026-12-22T14:57:28.722972578-05:00
-custom:
-    Issue: '#23'

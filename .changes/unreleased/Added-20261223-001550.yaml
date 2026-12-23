@@ -1,5 +1,0 @@
-kind: Added
-body: A group can name one of its commands in `Group.Default`, and `harbor charts` then runs it. A word that names no command is still an error, and `App.Check` rejects a default that is missing, a group, hidden or takes arguments.
-time: 2026-12-23T00:15:50.716420636-05:00
-custom:
-    Issue: '#26'
