@@ -24,7 +24,7 @@ var ErrSkipped = errors.New("the config file was skipped with --no-config")
 // Setup loads the file at path into v. path is empty if the flag wasn't used;
 // Setup then decides where to look, and whether it's an error to find nothing.
 // getenv reads the run's environment; use it instead of [os.Getenv], so that tests
-// stay isolated.
+// stay isolated. Setup does not run for a run that used --no-config.
 type Setup func(v *viper.Viper, path string, getenv func(name string) (string, bool)) error
 
 // New returns a config whose file is chosen with the named flag. setup loads
@@ -66,7 +66,9 @@ func Wrap[T any](
 }
 
 // From returns the Viper that [New] loaded for this run, for settings that
-// aren't flags. Treat it as read-only. With --no-config it is an empty Viper.
+// aren't flags. Treat it as read-only. With --no-config it is an empty Viper
+// and the error is nil: [Setup] did not run, so neither did its defaults or any check it
+// makes. Use [Unwrap] with [Wrap] to be told, through [ErrSkipped].
 func From(io *sealeye.IO) (*viper.Viper, error) {
 	s, err := io.Source()
 	if err != nil {
