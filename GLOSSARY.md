@@ -50,3 +50,7 @@ _Avoid_: provenance
 **Messages**:
 The wording sealeye itself prints, such as help headings and the text of errors. An app can replace it. A command's own help text and results are not messages.
 _Avoid_: strings, translations
+
+**Files**:
+How a command reads and writes files. The real process supplies one, and a test supplies an in-memory one, so a command never touches the disk itself.
+_Avoid_: filesystem, FS
