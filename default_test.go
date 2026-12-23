@@ -286,3 +286,37 @@ func TestCompletionAfterTheDefaultTookAFlagOffersNoCommands(t *testing.T) {
 		t.Errorf("got %q", got)
 	}
 }
+
+func TestShortFlagClusterReachesTheDefault(t *testing.T) {
+	t.Parallel()
+
+	for _, line := range []string{"charts -qa", "charts -aq"} {
+		got := invoke(t, defaultApp(), args(line))
+		if got.Code != 0 || !strings.Contains(got.stdout, "listed all=true") {
+			t.Errorf("%s: code %d, stdout %q, stderr %q", line, got.Code, got.stdout, got.stderr)
+		}
+	}
+}
+
+func TestHelpShowsTheGroupWhateverTheOrder(t *testing.T) {
+	t.Parallel()
+
+	for _, line := range []string{"charts --help --all", "charts --all --help", "charts -ha"} {
+		got := invoke(t, defaultApp(), args(line))
+		if got.Code != 0 || strings.Contains(got.stdout, "listed") ||
+			!strings.Contains(got.stdout, "Available Commands:") {
+			t.Errorf("%s: code %d, stdout %q, stderr %q", line, got.Code, got.stdout, got.stderr)
+		}
+	}
+}
+
+func TestHelpTurnedOffRunsTheDefault(t *testing.T) {
+	t.Parallel()
+
+	for _, line := range []string{"charts --help=false", "charts --help=false --all"} {
+		got := invoke(t, defaultApp(), args(line))
+		if got.Code != 0 || !strings.Contains(got.stdout, "listed") {
+			t.Errorf("%s: code %d, stdout %q, stderr %q", line, got.Code, got.stdout, got.stderr)
+		}
+	}
+}

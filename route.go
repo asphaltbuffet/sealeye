@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"slices"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 )
@@ -50,7 +51,7 @@ func (s *session) route() {
 		token := tokens[i]
 		isFlag := token != "--" && s.parser.isFlag(token)
 
-		if isFlag && s.parser.lookup(token) != nil {
+		if isFlag && s.parser.lookup(token) != nil && !s.defaultOwns(token) {
 			i = s.parser.flag(tokens, i)
 
 			continue
@@ -95,7 +96,7 @@ func (s *session) settle() {
 		return
 	}
 
-	s.enterDefault()
+	s.enterDefault(nil)
 }
 
 // leftover handles tokens that don't name a command.
@@ -111,7 +112,7 @@ func (s *session) leftover(tokens []string, isFlag bool) {
 		return
 	}
 
-	if isFlag && s.enterDefault() {
+	if isFlag && s.enterDefault(tokens) {
 		s.defaulted = nil // the flag was the first word, so a command can no longer be named
 		s.parser.parse(tokens)
 
@@ -230,9 +231,10 @@ func (s *session) conv() conv {
 }
 
 // enterDefault moves into the default command of the group the arguments led to,
-// if it has one and the user didn't ask for the group's help. It reports whether it did.
-func (s *session) enterDefault() bool {
-	if s.call != nil || s.info.defaultName == "" || s.wantHelp || s.askedForHelp() {
+// if it has one and the user didn't ask for the group's help, before or in the
+// tokens still ahead. It reports whether it did.
+func (s *session) enterDefault(ahead []string) bool {
+	if s.call != nil || s.info.defaultName == "" || s.wantHelp || s.askedForHelp(ahead) {
 		return false
 	}
 
@@ -248,9 +250,54 @@ func (s *session) enterDefault() bool {
 	return true
 }
 
-// askedForHelp reports whether the help flag has been used so far.
-func (s *session) askedForHelp() bool {
-	f := s.globals.helpFlag
+// askedForHelp reports whether the help flag is on, in what was read or in the tokens ahead.
+// Whatever comes after "--" is not a flag.
+func (s *session) askedForHelp(ahead []string) bool {
+	help := s.globals.helpFlag
+	if help == nil {
+		return false
+	}
 
-	return f != nil && f.given
+	if help.given && (len(help.texts) == 0 || truthy(help.texts[len(help.texts)-1])) {
+		return true
+	}
+
+	for _, token := range ahead {
+		if token == "--" {
+			break
+		}
+
+		if !s.parser.isFlag(token) {
+			continue
+		}
+
+		if flags, _ := s.parser.flagsOf(token); slices.Contains(flags, help) {
+			_, value, hasValue := strings.Cut(token, "=")
+			if !hasValue || !strings.HasPrefix(token, "--") || truthy(value) {
+				return true
+			}
+		}
+	}
+
+	return false
+}
+
+// truthy reads the value of a flag that is on unless it says otherwise. A value that is
+// not a boolean counts as on, and is reported where the value is read.
+func truthy(text string) bool {
+	on, err := strconv.ParseBool(text)
+
+	return err != nil || on
+}
+
+// defaultOwns reports whether a flag token has a letter that only the default command of
+// the group knows, such as the "a" of -qa.
+func (s *session) defaultOwns(token string) bool {
+	if s.call != nil || s.info.defaultName == "" {
+		return false
+	}
+
+	_, unknown := s.parser.flagsOf(token)
+
+	return unknown
 }
