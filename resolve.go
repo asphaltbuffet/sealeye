@@ -21,6 +21,12 @@ type Invocation struct {
 	// Whether each stream is a terminal.
 	StdinTTY, StdoutTTY, StderrTTY bool
 
+	// Files reads and writes files, and Dir is the working directory that
+	// relative paths are relative to. Without Files, no file can be read or
+	// written.
+	Files Files
+	Dir   string
+
 	// Size returns the terminal's columns and lines. Without it there is no
 	// colour and no live progress display.
 	Size func() (width, height int)

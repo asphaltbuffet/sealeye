@@ -25,6 +25,7 @@ type settings struct {
 	asked     map[string]bool
 	now       time.Time
 	location  *time.Location
+	files     *Files
 }
 
 // memory is a [sealeye.Source] without a file.
@@ -90,6 +91,12 @@ func Location(loc *time.Location) Option {
 	return func(s *settings) { s.location = loc }
 }
 
+// WithFiles gives a run these files to read and write. Without it no file
+// exists and none can be written.
+func WithFiles(f *Files) Option {
+	return func(s *settings) { s.files = f }
+}
+
 func newSettings(opts []Option) *settings {
 	s := &settings{
 		env: map[string]string{}, config: memory{}, answers: map[string]string{}, asked: map[string]bool{},
@@ -110,6 +117,11 @@ func (s *settings) invocation(t testing.TB, hasConfig bool, args []string, out *
 	}
 
 	inv.Location = s.location
+	inv.Dir = "/"
+
+	if s.files != nil {
+		inv.Files = s.files
+	}
 
 	if !s.now.IsZero() {
 		inv.Now = func() time.Time { return s.now }
