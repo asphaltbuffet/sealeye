@@ -29,7 +29,7 @@ Arguments
 Flags
 -----
 
-* ``--logbook`` *string*: the file of sightings (Default: ``harbor.log``; Environment: ``HARBOR_LOGBOOK``)
+* ``--logbook`` *file*: the file of sightings (Default: ``harbor.log``; Environment: ``HARBOR_LOGBOOK``)
 * ``--pick``: choose the site from a list
 * ``--site`` *string*: where you saw them (Default: ``north-pier``; One of: ``north-pier``, ``sandbar``, ``kelp-point``, ``fog-rock``)
 * ``-y, --yes``: don't ask about large counts

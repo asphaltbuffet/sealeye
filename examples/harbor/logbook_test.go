@@ -4,6 +4,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/asphaltbuffet/sealeye"
 	"github.com/asphaltbuffet/sealeye/sealeyetest"
 )
 
@@ -26,8 +27,8 @@ func TestListReadsTheSharedLogbook(t *testing.T) {
 			t.Fatalf("%q: %v", tt.line, err)
 		}
 
-		if in.Path != tt.want {
-			t.Errorf("%q: logbook %q, want %q", tt.line, in.Path, tt.want)
+		if in.File != sealeye.File(tt.want) {
+			t.Errorf("%q: logbook %q, want %q", tt.line, in.File, tt.want)
 		}
 	}
 }
@@ -40,7 +41,7 @@ func TestLogSharesTheLogbook(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if in.Path != "seals.log" || in.Species != "grey" {
+	if in.File != "seals.log" || in.Species != "grey" {
 		t.Errorf("got %+v", in)
 	}
 }

@@ -21,6 +21,7 @@ Examples
 Flags
 -----
 
+* ``--attach`` *path*: a directory of photos to send with them
 * ``--email, --to`` *string*: where to send them by email
 * ``--header`` *key=value*: a header to send with the webhook, as name=value; can be repeated (Environment: ``HARBOR_HEADERS``)
 * ``--insecure``: allow a webhook over http (Deprecated: webhooks must use https)
