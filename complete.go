@@ -55,6 +55,8 @@ func (s *session) complete(ctx context.Context, streams *IO, words []string) (co
 		return s.flagValues(ctx, streams, p.pending, "")
 	case s.call == nil && len(p.problems) > 0, s.call != nil && s.wantHelp:
 		return completion{}, nil
+	case p.ended && p.keepsAfter():
+		return completion{}, nil
 	case p.ended:
 		found, err := s.argValues(ctx, streams)
 		found.preferFitting(word)

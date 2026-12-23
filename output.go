@@ -158,6 +158,11 @@ func (s *session) report(ctx context.Context, streams *IO, err error) int {
 
 // usage is the command's usage line.
 func (s *session) usage() string {
+	tail := ""
+	if s.call != nil && s.call.binder.dashes != nil {
+		tail = " [-- " + s.call.binder.dashes.label() + "...]"
+	}
+
 	if s.call == nil {
 		return s.path + " <command> [flags]"
 	}
@@ -178,14 +183,14 @@ func (s *session) usage() string {
 
 	switch {
 	case args == "":
-		return s.path + " [flags]"
+		return s.path + " [flags]" + tail
 	case none:
 		args = "[" + args + "]"
 	case len(shapes) > 1:
 		args = "(" + args + ")"
 	}
 
-	return s.path + " " + args + " [flags]"
+	return s.path + " " + args + " [flags]" + tail
 }
 
 // wantsVersion reports whether to show the version instead of running a command.

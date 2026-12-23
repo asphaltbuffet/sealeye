@@ -18,6 +18,7 @@ Sightings
 
 * :doc:`harbor list <harbor_list>`: list past sightings
 * :doc:`harbor log <harbor_log>`: pretend to log a sighting
+* :doc:`harbor scope <harbor_scope>`: pretend to start a spotting scope
 * :doc:`harbor share <harbor_share>`: pretend to share the sightings
 * :doc:`harbor survey <harbor_survey>`: count the seals at every site
 

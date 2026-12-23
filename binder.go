@@ -16,6 +16,7 @@ type Binder struct {
 	flags     []*FlagSpec
 	forms     []form
 	relations []relation
+	dashes    *ArgSpec // takes what follows "--"; nil if the command has none
 }
 
 // relationKind says how the flags of a relation depend on each other. Its value
@@ -146,6 +147,16 @@ func (b *Binder) AtLeastOne(names ...string) {
 // never calls Form takes no arguments.
 func (b *Binder) Form(args ...ArgSpec) {
 	b.forms = append(b.forms, args)
+}
+
+// AfterDashes declares a field for the arguments after "--". They are kept as
+// typed, in order, and are not matched against the shapes from [Binder.Form]. Use
+// it for a command that starts another program. A command without it treats
+// "--" as the end of its flags, and what follows as ordinary arguments.
+func (b *Binder) AfterDashes(p *[]string, name string) {
+	spec := Arg(p, name)
+	spec.list = true
+	b.dashes = &spec
 }
 
 // Env names environment variables that fill the flag when it isn't on the

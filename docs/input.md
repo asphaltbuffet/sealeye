@@ -62,6 +62,17 @@ Help shows it as `--[no-]header`. The negative form takes no value, so `--no-hea
 Help names a flag's value after its type, as in `--host string`. `.Placeholder("DATE")` replaces that name, in help and in
 the manual page. `App.Check` rejects a placeholder on a boolean or counting flag, which takes no value.
 
+### Arguments for another program
+
+A command that starts another program needs to know which arguments are the program's. `b.AfterDashes` keeps everything after `--` in a `[]string` field, unread and in order:
+
+```go
+b.Form(sealeye.Arg(&in.Site, "site"))
+b.AfterDashes(&in.ScopeArgs, "scope args")
+```
+
+With it, `harbor scope sandbar -- --zoom 8` fills `Site` with `sandbar` and `ScopeArgs` with `[--zoom 8]`. Built-in flags such as `--help` after `--` are passed on too. These arguments do not count when shapes are matched, and the usage line ends in `[-- <scope args>...]`. On such a command, an unknown flag before `--` is still an error, now with the hint "to pass it on, put it after --"; a mistyped flag is never ignored. Completion offers nothing after `--`. A command that doesn't declare it treats `--` as before: what follows is ordinary arguments.
+
 `Input` runs often, also for help and completion. It must do nothing but declare.
 
 ## Durations and dates

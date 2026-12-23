@@ -69,6 +69,12 @@ func (s *session) resolve() (any, error) {
 		problems = append(problems, s.fillArgs()...)
 	}
 
+	if d := s.call.binder.dashes; d != nil && len(s.parser.after) > 0 {
+		if problem := d.fill(s.conv(), d.label(), s.parser.after, ""); problem != "" {
+			problems = append(problems, problem)
+		}
+	}
+
 	b := s.call.binder
 	problems = append(problems, s.fillFlags(b)...)
 	problems = append(problems, s.globalProblems...)

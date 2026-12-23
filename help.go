@@ -361,6 +361,10 @@ func (s *session) helpData() HelpData {
 			}
 		}
 
+		if a := s.call.binder.dashes; a != nil {
+			d.Args = append(d.Args, HelpEntry{Name: strings.Trim(a.usage(), "[]"), Help: "passed on as typed, after --"})
+		}
+
 		d.Flags = flagEntries(s.call.binder.flags)
 		s.call.binder.showRelations(&d)
 	}
