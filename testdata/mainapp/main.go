@@ -30,6 +30,37 @@ func main() {
 			return fmt.Sprintf("%s interactive=%v", home, io.Interactive()), nil
 		}),
 		command("fail", func(context.Context, *sealeye.IO) (string, error) { return "", errors.New("boom") }),
+		command("files", func(_ context.Context, io *sealeye.IO) (string, error) {
+			if err := io.Files.MkdirAll("sub/dir", 0o750); err != nil {
+				return "", err
+			}
+
+			for _, name := range []string{"sub/dir/out.txt", "scratch.txt"} {
+				w, err := io.Files.Create(name, 0o600)
+				if err != nil {
+					return "", err
+				}
+
+				if _, err = fmt.Fprint(w, "hi"); err != nil {
+					return "", err
+				}
+
+				if err = w.Close(); err != nil {
+					return "", err
+				}
+			}
+
+			if err := io.Files.Remove("scratch.txt"); err != nil {
+				return "", err
+			}
+
+			info, err := io.Files.Stat("sub/dir/out.txt")
+			if err != nil {
+				return "", err
+			}
+
+			return fmt.Sprintf("%s %d", info.Name(), info.Size()), nil
+		}),
 		command("wait", func(ctx context.Context, io *sealeye.IO) (string, error) {
 			fmt.Fprintln(io.Out, "ready")
 			<-ctx.Done()

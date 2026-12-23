@@ -20,6 +20,10 @@ type IO struct {
 	// Err is for everything else. Status and Warn are usually a better choice.
 	Err io.Writer
 
+	// Files reads and writes files. A relative path is relative to the
+	// directory the program was started in.
+	Files Files
+
 	session *session
 	lines   *bufio.Reader // In, for prompts
 	output  *resultWriter // Out, unless the handler replaces it
@@ -32,6 +36,13 @@ func NewIO(inv Invocation) *IO {
 
 func (s *session) newIO() *IO {
 	streams := &IO{In: s.inv.Stdin, Out: s.inv.Stdout, Err: s.inv.Stderr, session: s}
+
+	files := s.inv.Files
+	if files == nil {
+		files = noFiles{}
+	}
+
+	streams.Files = relativeFiles{files: files, dir: s.inv.Dir}
 
 	if streams.In == nil {
 		streams.In = strings.NewReader("")

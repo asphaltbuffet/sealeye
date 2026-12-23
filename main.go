@@ -4,6 +4,8 @@ import (
 	"cmp"
 	"context"
 	"fmt"
+	"io"
+	"io/fs"
 	"os"
 	"os/signal"
 	"path/filepath"
@@ -37,6 +39,9 @@ func (a *App) main() int {
 		return codeFailure
 	}
 
+	// A program that can't tell where it is can still use absolute paths.
+	dir, _ := os.Getwd()
+
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
@@ -47,7 +52,8 @@ func (a *App) main() int {
 		Args: os.Args[1:], Env: environment(os.Environ()),
 		Stdin: os.Stdin, Stdout: os.Stdout, Stderr: os.Stderr,
 		StdinTTY: isTerminal(os.Stdin), StdoutTTY: isTerminal(os.Stdout), StderrTTY: isTerminal(os.Stderr),
-		Size: terminalSize(os.Stderr, os.Stdout),
+		Size:  terminalSize(os.Stderr, os.Stdout),
+		Files: diskFiles{}, Dir: dir,
 	})
 
 	go func() {
@@ -94,3 +100,18 @@ func environment(entries []string) map[string]string {
 }
 
 func isTerminal(file *os.File) bool { return term.IsTerminal(int(file.Fd())) }
+
+// diskFiles is [Files] on the real disk.
+type diskFiles struct{}
+
+func (diskFiles) Open(path string) (fs.File, error) { return os.Open(path) }
+
+func (diskFiles) Create(path string, perm fs.FileMode) (io.WriteCloser, error) {
+	return os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, perm)
+}
+
+func (diskFiles) Stat(path string) (fs.FileInfo, error) { return os.Stat(path) }
+
+func (diskFiles) Remove(path string) error { return os.Remove(path) }
+
+func (diskFiles) MkdirAll(path string, perm fs.FileMode) error { return os.MkdirAll(path, perm) }

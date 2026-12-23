@@ -9,6 +9,7 @@ import (
 	"go/ast"
 	"go/parser"
 	"go/token"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -189,7 +190,12 @@ func TestOnlyMainTouchesTheProcess(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	forbidden := []string{"Args", "Exit", "Stdin", "Stdout", "Stderr", "Getenv", "LookupEnv", "Environ"}
+	forbidden := []string{
+		"Args", "Exit", "Stdin", "Stdout", "Stderr", "Getenv", "LookupEnv", "Environ",
+		// The files and the working directory belong to Files and Invocation.Dir.
+		"Open", "OpenFile", "Create", "ReadFile", "WriteFile", "Stat", "Lstat", "Remove", "RemoveAll",
+		"Mkdir", "MkdirAll", "MkdirTemp", "CreateTemp", "ReadDir", "Rename", "Getwd", "Chdir",
+	}
 
 	for _, file := range files {
 		if file == "main.go" || strings.HasSuffix(file, "_test.go") {
@@ -234,4 +240,30 @@ func needs(t *testing.T, name string) string {
 	}
 
 	return path
+}
+
+func TestMainFilesUseTheDiskInTheWorkingDirectory(t *testing.T) {
+	t.Parallel()
+
+	cmd, stderr := mainApp(t, "", "files")
+	cmd.Dir = t.TempDir()
+
+	stdout, err := cmd.Output()
+	if err != nil || string(stdout) != "out.txt 2\n" {
+		t.Fatalf("%v\nstdout %q\nstderr %q", err, stdout, stderr)
+	}
+
+	out := filepath.Join(cmd.Dir, "sub", "dir", "out.txt")
+
+	if text, readErr := os.ReadFile(out); readErr != nil || string(text) != "hi" {
+		t.Errorf("out.txt: got %q, %v, want hi", text, readErr)
+	}
+
+	if info, statErr := os.Stat(out); statErr != nil || runtime.GOOS != "windows" && info.Mode().Perm() != 0o600 {
+		t.Errorf("out.txt: got %v, %v, want mode 0600", info, statErr)
+	}
+
+	if _, statErr := os.Stat(filepath.Join(cmd.Dir, "scratch.txt")); !errors.Is(statErr, fs.ErrNotExist) {
+		t.Errorf("scratch.txt: got %v, want it removed", statErr)
+	}
 }
