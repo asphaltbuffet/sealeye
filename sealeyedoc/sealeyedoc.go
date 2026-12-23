@@ -20,7 +20,9 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
+	"unicode"
 
 	"github.com/asphaltbuffet/sealeye"
 )
@@ -338,4 +340,15 @@ func dedent(lines []string) []string {
 	}
 
 	return out
+}
+
+// oneLine returns text for a code span or inline literal, which can't hold a
+// line break. Text with a control character is quoted, so that the newline
+// shows as \n instead of turning into a space.
+func oneLine(text string) string {
+	if strings.ContainsFunc(text, unicode.IsControl) {
+		return strconv.Quote(text)
+	}
+
+	return text
 }

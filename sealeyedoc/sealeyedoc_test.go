@@ -316,7 +316,7 @@ func edgeApp() *sealeye.App {
 		Examples: []string{"edge one\ntwo --more"},
 		Input: func(b *sealeye.Binder, in *edgeInput) {
 			in.Pad = "  x  "
-			b.Flag(&in.Pad, "pad", "", "padded", sealeye.OneOf("  x  ", "y"))
+			b.Flag(&in.Pad, "pad", "", "padded", sealeye.OneOf("  x  ", "y", "a\nb"))
 		},
 		Run: func(context.Context, *sealeye.IO, edgeInput) (sealeye.None, error) { return sealeye.None{}, nil },
 	}
@@ -375,5 +375,18 @@ func TestYAMLKeepsTextAndLeavesOutEmptyLists(t *testing.T) {
 
 	if !reflect.DeepEqual(fromJSON, fromYAML) {
 		t.Errorf("JSON and YAML differ\nJSON: %v\nYAML: %v", fromJSON, fromYAML)
+	}
+}
+
+func TestValuesWithNewlinesAreWrittenQuoted(t *testing.T) {
+	t.Parallel()
+
+	app := edgeApp()
+	if got := string(sealeyedoc.Markdown(app)["demo_edge.md"]); !strings.Contains(got, "`\"a\\nb\"`") {
+		t.Errorf("Markdown changed the newline:\n%s", got)
+	}
+
+	if got := string(sealeyedoc.ReST(app)["demo_edge.rst"]); !strings.Contains(got, "``\"a\\nb\"``") {
+		t.Errorf("ReST changed the newline:\n%s", got)
 	}
 }

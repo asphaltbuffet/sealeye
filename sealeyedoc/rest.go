@@ -226,7 +226,7 @@ func restCodes(values []string) []string {
 // restCode writes text as an inline literal. If that can't hold it, the text is
 // written plain.
 func restCode(text string) string {
-	text = strings.ReplaceAll(text, "\n", " ")
+	text = oneLine(text)
 	if text == "" || strings.Contains(text, "`") || strings.HasSuffix(text, `\`) {
 		return restLine(text)
 	}

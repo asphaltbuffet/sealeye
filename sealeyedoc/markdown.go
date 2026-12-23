@@ -234,7 +234,7 @@ func mdRule(line string) string {
 
 // mdCode writes text as a code span.
 func mdCode(text string) string {
-	text = strings.ReplaceAll(text, "\n", " ")
+	text = oneLine(text)
 	fence := strings.Repeat("`", longestRun(text, '`')+1)
 
 	padded := strings.HasPrefix(text, " ") && strings.HasSuffix(text, " ") && strings.TrimSpace(text) != ""
