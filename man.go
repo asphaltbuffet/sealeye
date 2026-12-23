@@ -31,18 +31,28 @@ func (a *App) writeMan(w io.Writer, build version.Info) error {
 	p.section("ARGUMENTS", func() { p.entries(top.Args, HelpEntry.plainName) })
 	p.section("OPTIONS", func() { p.entries(top.Flags, HelpEntry.flagName) })
 	p.section("EXAMPLES", func() { p.literal(top.Examples) })
-	under := map[string]string{} // command path to the title of its section
+	defaults := map[string]string{} // path of a default command to the path of its group
+	under := map[string]string{}    // command path to the title of its section
 	for _, d := range pages {
+		for _, e := range d.Commands {
+			if e.IsDefault {
+				defaults[d.Path+" "+e.Name] = d.Path
+			}
+		}
+
 		for _, s := range d.Sections {
 			for _, e := range s.Commands {
 				under[d.Path+" "+e.Name] = s.Title
+				if e.IsDefault {
+					defaults[d.Path+" "+e.Name] = d.Path
+				}
 			}
 		}
 	}
 
 	p.section("COMMANDS", func() {
 		for _, d := range commands {
-			p.command(d, under[d.Path])
+			p.command(d, under[d.Path], defaults[d.Path])
 		}
 	})
 	p.section("GLOBAL OPTIONS", func() { p.entries(builtin, HelpEntry.flagName) })
@@ -169,7 +179,7 @@ func (p *manPage) entries(entries []HelpEntry, name func(HelpEntry) entryName) {
 	}
 }
 
-func (p *manPage) command(d HelpData, section string) {
+func (p *manPage) command(d HelpData, section, defaultOf string) {
 	p.line(".SS " + roff(d.Path))
 	p.usage(d)
 
@@ -185,6 +195,10 @@ func (p *manPage) command(d HelpData, section string) {
 	}
 
 	paragraph(cmp.Or(d.Long, d.Short))
+
+	if defaultOf != "" {
+		paragraph("Default command of " + defaultOf + ".")
+	}
 
 	if d.Deprecated != "" {
 		paragraph("Deprecated: " + d.Deprecated)

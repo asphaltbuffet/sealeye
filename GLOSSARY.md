@@ -23,6 +23,10 @@ _Avoid_: action, node
 A named set of commands and other groups. It does no work of its own.
 _Avoid_: parent command, node
 
+**Default command**:
+The command of a group that runs when the user names none of the group's commands. It takes flags but no positional arguments, so a word after the group's name that is not one of its commands is a mistake, not an argument.
+_Avoid_: root, fallback
+
 **Section**:
 A titled list of commands in help. It changes how help looks and nothing else: the commands keep their names and their place in the group or app that holds the section.
 _Avoid_: command group, category

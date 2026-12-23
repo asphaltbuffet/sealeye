@@ -179,6 +179,35 @@ broken relationship is reported with the other problems and names the flags. `Ap
 `Together` or `AtLeastOne` of fewer than two flags. Help and the manual page list all three kinds under "Flag Rules",
 and `HelpData` carries them in `Exclusive`, `Together` and `AtLeastOne`.
 
+## A group's default command
+
+Run on its own, a group shows its help. Set `Default` to the name of one of its commands, and the group runs that
+command instead. This is also how to get Cobra's command that has subcommands and runs by itself.
+
+<!-- harbor: charts.go -->
+```go
+return &sealeye.Group{
+	Name:     "charts",
+	Short:    "work with sea charts",
+	Default:  "list",
+	Commands: sealeye.Commands{newListCharts(), newFetchCharts()},
+}
+```
+
+<!-- harbor -->
+```console
+$ harbor charts
+24 charts on board; chart 12 is out of date
+```
+
+`harbor charts` and `harbor charts --flag` run `list`, and the group's shared flags reach it. `harbor charts --help` and
+`harbor help charts` still show the group, with `(default)` beside `list`. A word that names no command is still a
+mistake, with a hint, so `harbor charts fetsh` never runs `list` with an argument.
+
+`App.Check` rejects a default that names no command of the group, is a group, is hidden, or takes arguments. A
+deprecated default is fine, and warns on each bare run. `App.Root` is a different thing: it runs when no command is
+named, and it takes any other word as its own argument.
+
 ## Flags that commands share
 
 When several commands need the same flags, declare them once on the app or a group with `sealeye.Share`. Harbor

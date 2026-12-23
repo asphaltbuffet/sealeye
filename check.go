@@ -76,7 +76,10 @@ func (c *checker) children(path string, nodes Commands, outer scope) {
 
 		childPath := path + " " + info.name
 		if info.bind == nil {
-			c.children(childPath, info.layout, c.share(childPath, info.shared, outer))
+			inner := c.share(childPath, info.shared, outer)
+
+			c.defaultCommand(childPath, info, inner)
+			c.children(childPath, info.layout, inner)
 		} else {
 			c.command(childPath, info, outer)
 		}
@@ -339,4 +342,33 @@ func (c *checker) unwrap(path string, nodes Commands, within *section) Commands 
 	}
 
 	return all
+}
+
+// defaultCommand checks that a group's default is a command that a bare run can use.
+func (c *checker) defaultCommand(path string, group nodeInfo, inner scope) {
+	name := group.defaultName
+	if name == "" {
+		return
+	}
+
+	i := slices.IndexFunc(group.children, func(n CommandOrGroup) bool { return n.describe().name == name })
+	if i < 0 {
+		c.addf(path, "default %q is not a command of the group", name)
+
+		return
+	}
+
+	child := group.children[i].describe()
+
+	switch {
+	case child.bind == nil:
+		c.addf(path, "default %q is a group, not a command", name)
+	case child.hidden:
+		c.addf(path, "default %q is hidden", name)
+	default:
+		b := child.bind(inner.shares).binder
+		if b.dashes != nil || slices.ContainsFunc(b.forms, func(f form) bool { return len(f) > 0 }) {
+			c.addf(path, "default %q takes arguments", name)
+		}
+	}
 }

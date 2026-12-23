@@ -14,6 +14,7 @@ Available Commands
 ------------------
 
 * :doc:`harbor charts fetch <harbor_charts_fetch>`: pretend to download every chart
+* :doc:`harbor charts list <harbor_charts_list>`: list the charts on board (default)
 
 Global Flags
 ------------

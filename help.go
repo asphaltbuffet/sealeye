@@ -55,6 +55,7 @@ type HelpEntry struct {
 	Negatable  bool     // a flag that --no-name turns off
 	Aliases    []string // other long names of a flag
 	Deprecated string   // for a deprecated flag, what to use instead
+	IsDefault  bool     // a command that its group runs when none is named
 }
 
 // WriteHelp writes the default help page, without colour.
@@ -229,6 +230,10 @@ func (p *helpPage) details(e HelpEntry, room int) []string {
 		t.addWhole("(required)", plain)
 	}
 
+	if e.IsDefault {
+		t.addWhole("(default)", muted)
+	}
+
 	if e.Deprecated != "" {
 		t.addWhole("(deprecated: "+e.Deprecated+")", plain)
 	}
@@ -350,7 +355,7 @@ func (s *session) helpData() HelpData {
 		Path: s.path, Short: s.info.short, Long: s.info.long, Usage: s.usage(),
 		Deprecated: s.info.deprecated, Aliases: s.info.aliases,
 	}
-	d.Commands, d.Sections = commandLists(s.info.layout)
+	d.Commands, d.Sections = commandLists(s.info.layout, s.info.defaultName)
 
 	if s.call != nil {
 		for _, f := range s.call.binder.forms {
@@ -375,7 +380,7 @@ func (s *session) helpData() HelpData {
 	// The root command's page is also the app's page.
 	if s.call != nil && s.atTop() {
 		d.Short, d.Long = cmp.Or(s.app.Short, d.Short), cmp.Or(s.app.Long, d.Long)
-		d.Commands, d.Sections = commandLists(s.app.layout())
+		d.Commands, d.Sections = commandLists(s.app.layout(), "")
 
 		if len(d.Commands)+len(d.Sections) > 0 {
 			d.Usage += "\n" + s.path + " <command> [flags]"
@@ -410,12 +415,15 @@ func (s *session) builtinFlags() []*FlagSpec {
 	return flags
 }
 
-func commandEntries(nodes Commands) []HelpEntry {
+func commandEntries(nodes Commands, defaultName string) []HelpEntry {
 	var entries []HelpEntry
 
 	for _, node := range nodes {
 		if info := node.describe(); !info.hidden {
-			entries = append(entries, HelpEntry{Name: info.name, Help: info.short})
+			entries = append(
+				entries,
+				HelpEntry{Name: info.name, Help: info.short, IsDefault: defaultName != "" && info.name == defaultName},
+			)
 		}
 	}
 
@@ -512,7 +520,7 @@ func (a *App) pagesUnder(trail []nodeInfo, nodes Commands, hidden bool) []HelpDa
 
 // commandLists splits commands as declared into those outside a section and the
 // sections that show at least one command.
-func commandLists(layout Commands) ([]HelpEntry, []HelpSection) {
+func commandLists(layout Commands, defaultName string) ([]HelpEntry, []HelpSection) {
 	var (
 		loose    Commands
 		sections []HelpSection
@@ -526,12 +534,12 @@ func commandLists(layout Commands) ([]HelpEntry, []HelpSection) {
 			continue
 		}
 
-		if entries := commandEntries(s.nodes.flat()); len(entries) > 0 {
+		if entries := commandEntries(s.nodes.flat(), defaultName); len(entries) > 0 {
 			sections = append(sections, HelpSection{Title: s.title, Commands: entries})
 		}
 	}
 
-	return commandEntries(loose), sections
+	return commandEntries(loose, defaultName), sections
 }
 
 // showRelations puts the sets of flags of Exclusive, Together and AtLeastOne in d,

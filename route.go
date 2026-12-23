@@ -22,7 +22,8 @@ type session struct {
 	info       nodeInfo
 	call       *call // nil for a group
 	deprecated []string
-	wantHelp   bool // the help command was used
+	wantHelp   bool      // the help command was used
+	defaulted  *nodeInfo // the group whose default was entered because no command was named
 
 	globalProblems []string               // mistakes in the built-in flags
 	source         func() (Source, error) // opens the config at most once
@@ -82,9 +83,19 @@ func (s *session) route() {
 		return
 	}
 
+	s.settle()
+}
+
+// settle enters what runs when the arguments name no command: the app's Root, or
+// the default command of the group they led to.
+func (s *session) settle() {
 	if s.atTop() && s.app.Root != nil {
 		s.enter(s.path, s.app.Root.describe())
+
+		return
 	}
+
+	s.enterDefault()
 }
 
 // leftover handles tokens that don't name a command.
@@ -95,6 +106,13 @@ func (s *session) leftover(tokens []string, isFlag bool) {
 
 	if s.atTop() && s.app.Root != nil {
 		s.enter(s.path, s.app.Root.describe())
+		s.parser.parse(tokens)
+
+		return
+	}
+
+	if isFlag && s.enterDefault() {
+		s.defaulted = nil // the flag was the first word, so a command can no longer be named
 		s.parser.parse(tokens)
 
 		return
@@ -209,4 +227,30 @@ func (s *session) readClock() time.Time {
 // conv is the context for turning text into values.
 func (s *session) conv() conv {
 	return conv{now: s.now, loc: s.inv.Location}
+}
+
+// enterDefault moves into the default command of the group the arguments led to,
+// if it has one and the user didn't ask for the group's help. It reports whether it did.
+func (s *session) enterDefault() bool {
+	if s.call != nil || s.info.defaultName == "" || s.wantHelp || s.askedForHelp() {
+		return false
+	}
+
+	child, ok := findNode(s.info.children, s.info.defaultName)
+	if !ok {
+		return false
+	}
+
+	group := s.info
+	s.enter(s.path+" "+child.name, child)
+	s.defaulted = &group
+
+	return true
+}
+
+// askedForHelp reports whether the help flag has been used so far.
+func (s *session) askedForHelp() bool {
+	f := s.globals.helpFlag
+
+	return f != nil && f.given
 }
