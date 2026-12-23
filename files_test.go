@@ -49,3 +49,46 @@ func TestFilesRelativePathWithoutDirFails(t *testing.T) {
 		t.Errorf("got %#v, want a *fs.PathError for a.txt", err)
 	}
 }
+
+// spy records the paths that reach a Files.
+type spy struct {
+	sealeye.Files
+
+	paths []string
+}
+
+func (s *spy) Stat(path string) (fs.FileInfo, error) {
+	s.paths = append(s.paths, path)
+
+	return nil, fs.ErrNotExist
+}
+
+func TestFilesEmptyPathDoesNotMeanTheWorkingDirectory(t *testing.T) {
+	t.Parallel()
+
+	files := &spy{}
+	io := sealeye.NewIO(sealeye.Invocation{Files: files, Dir: "/work"})
+
+	if _, err := io.Files.Stat(""); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("got %v, want fs.ErrNotExist", err)
+	}
+
+	if len(files.paths) != 0 {
+		t.Errorf("the empty path reached Files as %q", files.paths)
+	}
+}
+
+func TestFilesRelativeDirIsRejected(t *testing.T) {
+	t.Parallel()
+
+	files := &spy{}
+	io := sealeye.NewIO(sealeye.Invocation{Files: files, Dir: "work"})
+
+	if _, err := io.Files.Stat("a.txt"); err == nil || errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("got %v, want an error about the working directory", err)
+	}
+
+	if len(files.paths) != 0 {
+		t.Errorf("a relative path reached Files as %q", files.paths)
+	}
+}

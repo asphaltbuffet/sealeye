@@ -5,6 +5,7 @@ import (
 	"io"
 	"io/fs"
 	"path/filepath"
+	"strings"
 )
 
 // Files is how a command reads and writes files. A program supplies one that
@@ -59,7 +60,7 @@ func (noFiles) MkdirAll(path string, _ fs.FileMode) error {
 
 // errNoDir is why a relative path fails when the program supplied no working
 // directory.
-var errNoDir = errors.New("relative path, and the working directory is unknown")
+var errNoDir = errors.New("relative path, and the working directory is unknown or not absolute")
 
 // relativeFiles makes relative paths absolute, then passes them on.
 type relativeFiles struct {
@@ -68,11 +69,15 @@ type relativeFiles struct {
 }
 
 func (r relativeFiles) abs(op, path string) (string, error) {
+	if path == "" {
+		return "", &fs.PathError{Op: op, Path: path, Err: fs.ErrNotExist}
+	}
+
 	if filepath.IsAbs(path) {
 		return path, nil
 	}
 
-	if r.dir == "" {
+	if !rooted(r.dir) {
 		return "", &fs.PathError{Op: op, Path: path, Err: errNoDir}
 	}
 
@@ -122,4 +127,10 @@ func (r relativeFiles) MkdirAll(path string, perm fs.FileMode) error {
 	}
 
 	return r.files.MkdirAll(abs, perm)
+}
+
+// rooted reports whether a path starts at the root of a drive or of the whole
+// disk. On Windows "/work" has no drive, yet it can be a working directory.
+func rooted(path string) bool {
+	return filepath.IsAbs(path) || strings.HasPrefix(path, "/") || strings.HasPrefix(path, string(filepath.Separator))
 }

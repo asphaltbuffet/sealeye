@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 )
 
@@ -29,6 +30,11 @@ type node struct {
 const (
 	fileMode = 0o644
 	dirMode  = 0o755
+
+	opOpen   = "open"
+	opStat   = "stat"
+	opRemove = "remove"
+	opMkdir  = "mkdir"
 )
 
 // NewFiles returns files with the given contents, by absolute path. The
@@ -55,6 +61,39 @@ func (f *Files) mkdirs(path string, perm fs.FileMode) {
 
 		f.nodes[path] = &node{dir: true, mode: perm}
 	}
+}
+
+// find cleans a path and looks for what is at it, with the lock held. A file
+// where a directory should be is an error that isn't "not found", as on a
+// disk, and so is a trailing separator after a file.
+func (f *Files) find(op, raw string) (string, *node, error) {
+	path := filepath.Clean(raw)
+
+	if err := f.checkAncestors(op, path); err != nil {
+		return path, nil, err
+	}
+
+	n, ok := f.nodes[path]
+	if !ok {
+		return path, nil, &fs.PathError{Op: op, Path: path, Err: fs.ErrNotExist}
+	}
+
+	if !n.dir && strings.HasSuffix(raw, string(filepath.Separator)) {
+		return path, nil, &fs.PathError{Op: op, Path: path, Err: errNotDir}
+	}
+
+	return path, n, nil
+}
+
+// checkAncestors fails if a file is in the way above path.
+func (f *Files) checkAncestors(op, path string) error {
+	for dir := filepath.Dir(path); dir != filepath.Dir(dir); dir = filepath.Dir(dir) {
+		if n, ok := f.nodes[dir]; ok && !n.dir {
+			return &fs.PathError{Op: op, Path: path, Err: errNotDir}
+		}
+	}
+
+	return nil
 }
 
 // Read returns the text of a file, and whether there is one.
@@ -89,34 +128,31 @@ func (f *Files) Paths() []string {
 }
 
 // Open implements [sealeye.Files].
-func (f *Files) Open(path string) (fs.File, error) {
+func (f *Files) Open(raw string) (fs.File, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 
-	path = filepath.Clean(path)
-
-	n, ok := f.nodes[path]
-	if !ok {
-		return nil, &fs.PathError{Op: opOpen, Path: path, Err: fs.ErrNotExist}
+	path, n, err := f.find(opOpen, raw)
+	if err != nil {
+		return nil, err
 	}
 
-	return &openFile{Reader: bytes.NewReader(slices.Clone(n.data)), info: n.info(path)}, nil
+	return &openFile{reader: bytes.NewReader(slices.Clone(n.data)), info: n.info(path)}, nil
 }
 
 // Create implements [sealeye.Files].
-func (f *Files) Create(path string, perm fs.FileMode) (io.WriteCloser, error) {
+func (f *Files) Create(raw string, perm fs.FileMode) (io.WriteCloser, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 
-	path = filepath.Clean(path)
+	path := filepath.Clean(raw)
 
-	parent, ok := f.nodes[filepath.Dir(path)]
+	if err := f.checkAncestors(opOpen, path); err != nil {
+		return nil, err
+	}
 
-	switch {
-	case !ok:
+	if _, ok := f.nodes[filepath.Dir(path)]; !ok {
 		return nil, &fs.PathError{Op: opOpen, Path: path, Err: fs.ErrNotExist}
-	case !parent.dir:
-		return nil, &fs.PathError{Op: opOpen, Path: path, Err: errNotDir}
 	}
 
 	n, ok := f.nodes[path]
@@ -131,42 +167,42 @@ func (f *Files) Create(path string, perm fs.FileMode) (io.WriteCloser, error) {
 		f.nodes[path] = n
 	}
 
-	return &writer{files: f, node: n}, nil
+	return &writer{files: f, node: n, path: path}, nil
 }
 
 // Stat implements [sealeye.Files].
-func (f *Files) Stat(path string) (fs.FileInfo, error) {
+func (f *Files) Stat(raw string) (fs.FileInfo, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 
-	path = filepath.Clean(path)
-
-	n, ok := f.nodes[path]
-	if !ok {
-		return nil, &fs.PathError{Op: "stat", Path: path, Err: fs.ErrNotExist}
+	path, n, err := f.find(opStat, raw)
+	if err != nil {
+		return nil, err
 	}
 
 	return n.info(path), nil
 }
 
 // Remove implements [sealeye.Files].
-func (f *Files) Remove(path string) error {
+func (f *Files) Remove(raw string) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 
-	path = filepath.Clean(path)
+	path, n, err := f.find(opRemove, raw)
+	if err != nil {
+		return err
+	}
 
-	n, ok := f.nodes[path]
-	if !ok {
-		return &fs.PathError{Op: "remove", Path: path, Err: fs.ErrNotExist}
+	if path == filepath.Dir(path) {
+		return &fs.PathError{Op: opRemove, Path: path, Err: errBusy}
 	}
 
 	if n.dir {
 		prefix := strings.TrimSuffix(path, string(filepath.Separator)) + string(filepath.Separator)
 
 		for other := range f.nodes {
-			if other != path && strings.HasPrefix(other, prefix) {
-				return &fs.PathError{Op: "remove", Path: path, Err: errNotEmpty}
+			if strings.HasPrefix(other, prefix) {
+				return &fs.PathError{Op: opRemove, Path: path, Err: errNotEmpty}
 			}
 		}
 	}
@@ -177,16 +213,16 @@ func (f *Files) Remove(path string) error {
 }
 
 // MkdirAll implements [sealeye.Files].
-func (f *Files) MkdirAll(path string, perm fs.FileMode) error {
+func (f *Files) MkdirAll(raw string, perm fs.FileMode) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 
-	path = filepath.Clean(path)
+	path := filepath.Clean(raw)
 
 	// A file may be in the way, anywhere along the path.
 	for p := path; ; p = filepath.Dir(p) {
 		if n, ok := f.nodes[p]; ok && !n.dir {
-			return &fs.PathError{Op: "mkdir", Path: p, Err: errNotDir}
+			return &fs.PathError{Op: opMkdir, Path: p, Err: errNotDir}
 		}
 
 		if p == filepath.Dir(p) {
@@ -199,16 +235,21 @@ func (f *Files) MkdirAll(path string, perm fs.FileMode) error {
 	return nil
 }
 
-const opOpen = "open"
+// fsError is an error that the disk gives, with the class that [errors.Is]
+// reports for it, if the standard library has one.
+type fsError struct {
+	text string
+	is   error
+}
 
-type fsError string
+func (e *fsError) Error() string        { return e.text }
+func (e *fsError) Is(target error) bool { return e.is != nil && target == e.is }
 
-func (e fsError) Error() string { return string(e) }
-
-const (
-	errNotDir   fsError = "not a directory"
-	errIsDir    fsError = "is a directory"
-	errNotEmpty fsError = "directory not empty"
+var (
+	errNotDir   = &fsError{text: "not a directory"}
+	errIsDir    = &fsError{text: "is a directory"}
+	errNotEmpty = &fsError{text: "directory not empty", is: fs.ErrExist}
+	errBusy     = &fsError{text: "device or resource busy"}
 )
 
 func (n *node) info(path string) fs.FileInfo {
@@ -216,31 +257,79 @@ func (n *node) info(path string) fs.FileInfo {
 }
 
 // writer writes to a file that Create has made, so the file is there before
-// anything is written, as it is on a disk.
+// anything is written, as it is on a disk. Each writer has its own offset.
 type writer struct {
-	files *Files
-	node  *node
+	files  *Files
+	node   *node
+	path   string
+	offset int
+	closed bool
 }
 
 func (w *writer) Write(p []byte) (int, error) {
 	w.files.mu.Lock()
 	defer w.files.mu.Unlock()
 
-	w.node.data = append(w.node.data, p...)
+	if w.closed {
+		return 0, &fs.PathError{Op: "write", Path: w.path, Err: fs.ErrClosed}
+	}
+
+	end := w.offset + len(p)
+	if end > len(w.node.data) {
+		w.node.data = append(w.node.data, make([]byte, end-len(w.node.data))...)
+	}
+
+	copy(w.node.data[w.offset:], p)
+	w.offset = end
 
 	return len(p), nil
 }
 
-func (w *writer) Close() error { return nil }
+func (w *writer) Close() error {
+	w.files.mu.Lock()
+	defer w.files.mu.Unlock()
 
-type openFile struct {
-	*bytes.Reader
+	if w.closed {
+		return &fs.PathError{Op: "close", Path: w.path, Err: fs.ErrClosed}
+	}
 
-	info fs.FileInfo
+	w.closed = true
+
+	return nil
 }
 
-func (o *openFile) Stat() (fs.FileInfo, error) { return o.info, nil }
-func (o *openFile) Close() error               { return nil }
+type openFile struct {
+	reader *bytes.Reader
+	info   fs.FileInfo
+	closed atomic.Bool
+}
+
+func (o *openFile) Read(p []byte) (int, error) {
+	switch {
+	case o.closed.Load():
+		return 0, &fs.PathError{Op: "read", Path: o.info.Name(), Err: fs.ErrClosed}
+	case o.info.IsDir():
+		return 0, &fs.PathError{Op: "read", Path: o.info.Name(), Err: errIsDir}
+	}
+
+	return o.reader.Read(p)
+}
+
+func (o *openFile) Stat() (fs.FileInfo, error) {
+	if o.closed.Load() {
+		return nil, &fs.PathError{Op: opStat, Path: o.info.Name(), Err: fs.ErrClosed}
+	}
+
+	return o.info, nil
+}
+
+func (o *openFile) Close() error {
+	if o.closed.Swap(true) {
+		return &fs.PathError{Op: "close", Path: o.info.Name(), Err: fs.ErrClosed}
+	}
+
+	return nil
+}
 
 type info struct {
 	name string

@@ -259,7 +259,7 @@ func TestMainFilesUseTheDiskInTheWorkingDirectory(t *testing.T) {
 		t.Errorf("out.txt: got %q, %v, want hi", text, readErr)
 	}
 
-	if info, statErr := os.Stat(out); statErr != nil || info.Mode().Perm() != 0o600 {
+	if info, statErr := os.Stat(out); statErr != nil || runtime.GOOS != "windows" && info.Mode().Perm() != 0o600 {
 		t.Errorf("out.txt: got %v, %v, want mode 0600", info, statErr)
 	}
 
