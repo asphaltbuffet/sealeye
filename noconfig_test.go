@@ -219,3 +219,22 @@ func TestNoConfigClashOpensNothingInCompletion(t *testing.T) {
 		t.Errorf("opened %q, error %v", *opened, got)
 	}
 }
+
+// A malformed variable is a mistake to report, as for every other built-in flag,
+// even when the line chooses a file.
+func TestNoConfigEnvironmentMustBeABoolean(t *testing.T) {
+	t.Parallel()
+
+	app := sourceApp()
+	opened := countingConfig(app, nil, nil)
+
+	inv := args("do -c x")
+	inv.Env = map[string]string{"DEMO_NO_CONFIG": "maybe"}
+
+	_, err := app.Resolve(t.Context(), inv)
+	wantProblems(t, err, `--no-config "maybe" (from DEMO_NO_CONFIG) is not true or false`)
+
+	if len(*opened) != 0 {
+		t.Errorf("opened %q", *opened)
+	}
+}
