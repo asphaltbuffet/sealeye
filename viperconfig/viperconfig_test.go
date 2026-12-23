@@ -344,3 +344,21 @@ func TestNoConfigGivesAnEmptyViper(t *testing.T) {
 		t.Errorf("without the flag: %+v, %v", got, v.AllSettings())
 	}
 }
+
+func TestUnwrapAfterNoConfigIsSkipped(t *testing.T) {
+	t.Parallel()
+
+	var gotErr error
+
+	app := newApp(func(io *sealeye.IO) error {
+		_, gotErr = viperconfig.Unwrap[*viper.Viper](io)
+
+		return nil
+	})
+
+	sealeyetest.Run(t, app, "--no-config", sealeyetest.UseConfig())
+
+	if !errors.Is(gotErr, viperconfig.ErrSkipped) {
+		t.Errorf("got %v", gotErr)
+	}
+}

@@ -3,6 +3,7 @@ package viperconfig
 
 import (
 	"encoding"
+	"errors"
 	"fmt"
 	"maps"
 	"path/filepath"
@@ -15,6 +16,10 @@ import (
 
 	"github.com/asphaltbuffet/sealeye"
 )
+
+// ErrSkipped is the error of [Unwrap] when --no-config skipped the config file.
+// A handler that has its own config type decides what no config means.
+var ErrSkipped = errors.New("the config file was skipped with --no-config")
 
 // Setup loads the file at path into v. path is empty if the flag wasn't used;
 // Setup then decides where to look, and whether it's an error to find nothing.
@@ -76,7 +81,7 @@ func From(io *sealeye.IO) (*viper.Viper, error) {
 }
 
 // Unwrap returns the value that [Wrap] loaded for this run. With --no-config
-// nothing was loaded, and it is the zero value of T.
+// nothing was loaded, and Unwrap returns [ErrSkipped].
 func Unwrap[T any](io *sealeye.IO) (T, error) {
 	var zero T
 
@@ -86,7 +91,7 @@ func Unwrap[T any](io *sealeye.IO) (T, error) {
 	}
 
 	if _, ok := s.(sealeye.EmptySource); ok {
-		return zero, nil
+		return zero, ErrSkipped
 	}
 
 	loaded, ok := s.(*source[T])

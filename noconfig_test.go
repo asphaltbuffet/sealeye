@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/asphaltbuffet/sealeye"
+	"github.com/asphaltbuffet/sealeye/sealeyetest"
 )
 
 func TestNoConfigFlag(t *testing.T) {
@@ -43,15 +44,30 @@ func TestNoConfigFlag(t *testing.T) {
 	}
 }
 
-func TestNoConfigSkipsAGivenSource(t *testing.T) {
+func TestNoConfigKeepsASourceTheHostGave(t *testing.T) {
 	t.Parallel()
 
 	inv := args("do --no-config")
 	inv.Source = mapSource{"language": {"py"}}
 
 	got, err := resolve[sourceInput](t, sourceApp(), inv)
-	if err != nil || got.Lang != "go" {
+	if err != nil || got.Lang != "py" {
 		t.Errorf("got %q, %v", got.Lang, err)
+	}
+}
+
+func TestChoosingAFileBeatsTheEnvironment(t *testing.T) {
+	t.Parallel()
+
+	app := sourceApp()
+	opened := countingConfig(app, mapSource{"language": {"py"}}, nil)
+
+	inv := args("do -c x")
+	inv.Env = map[string]string{"DEMO_NO_CONFIG": "1"}
+
+	got, err := resolve[sourceInput](t, app, inv)
+	if err != nil || got.Lang != "py" || len(*opened) != 1 {
+		t.Errorf("got %q, %v, opened %q", got.Lang, err, *opened)
 	}
 }
 
@@ -178,5 +194,28 @@ func TestCheckReportsANoConfigClash(t *testing.T) {
 	errs := app.Check()
 	if len(errs) != 1 || !strings.Contains(errs[0].Error(), "flag --no-config clashes") {
 		t.Errorf("got %v", errs)
+	}
+}
+
+// Completion doesn't reject a line, so a Suggest function may ask for the
+// source of one that a normal run would. It must open no file then.
+func TestNoConfigClashOpensNothingInCompletion(t *testing.T) {
+	t.Parallel()
+
+	var got error
+
+	app := oneCommand(func(b *sealeye.Binder, in *values) {
+		b.Flag(&in.A, "pick", "", "").Suggest(func(_ context.Context, io *sealeye.IO) ([]sealeye.Suggestion, error) {
+			_, got = io.Source()
+
+			return nil, nil
+		})
+	})
+	opened := countingConfig(app, nil, nil)
+
+	sealeyetest.Complete(t, app, "do --config-file x --no-config --pick ")
+
+	if len(*opened) != 0 || got == nil || !strings.Contains(got.Error(), "cannot be used together") {
+		t.Errorf("opened %q, error %v", *opened, got)
 	}
 }

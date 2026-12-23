@@ -1,5 +1,5 @@
 kind: Added
-body: 'Every app with a `Config` has a built-in `--no-config` flag, and `HARBOR_NO_CONFIG` style variables, that skip the config file for one run. `IO.Source` then returns an empty `sealeye.EmptySource`, and `viperconfig.From` returns an empty Viper. `Builtins.NoConfig` renames or removes the flag, and it cannot be used with the flag that chooses a config file.'
+body: 'Every app with a `Config` has a built-in `--no-config` flag, and `HARBOR_NO_CONFIG` style variables, that skip the config file for one run. `IO.Source` then returns an empty `sealeye.EmptySource`, `viperconfig.From` returns an empty Viper and `viperconfig.Unwrap` returns `viperconfig.ErrSkipped`. A source that the host injected stays in force. `Builtins.NoConfig` renames or removes the flag, and it cannot be used with the flag that chooses a config file.'
 time: 2026-12-22T16:10:00.000000000-05:00
 custom:
     Issue: '#9'

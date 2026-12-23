@@ -35,6 +35,10 @@ _Avoid_: persistent flag, global flag, inherited flag
 A lookup of settings, such as a config file, that fills in input a user didn't give on the command line.
 _Avoid_: origin (that names where one value came from, not the lookup)
 
+**Skipped config**:
+A run where `--no-config` kept the app from opening its config file. The config file is the only **Source** it skips; one that the host injected stays.
+_Avoid_: disabled config, offline mode
+
 **Origin**:
 Where one input value came from: a flag, the environment, config, a prompt or the default.
 _Avoid_: provenance

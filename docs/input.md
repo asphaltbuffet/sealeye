@@ -297,7 +297,7 @@ has its own config type, `viperconfig.Wrap` and `Unwrap` carry that instead.
 
 ### Skipping the config file
 
-An app with a `Config` also has `--no-config`. With it the config file isn't opened, and every setting looks absent: flags keep their defaults, `IO.Source` returns an empty source instead of an error, and `viperconfig.From` returns an empty Viper. `harbor list --no-config` ignores `~/.harbor.toml`. With `EnvPrefix: "HARBOR"`, `HARBOR_NO_CONFIG=1` does the same. It can't be combined with `--config-file`, and commands with `NoConfig` don't offer it. `Builtins.NoConfig` renames the flag, and an empty name removes it. `App.Check` reports a declared flag with the same name.
+An app with a `Config` also has `--no-config`. With it the config file isn't opened, and every setting looks absent: flags keep their defaults, `IO.Source` returns an empty source instead of an error, and `viperconfig.From` returns an empty Viper. `viperconfig.Unwrap` returns `viperconfig.ErrSkipped`, so a handler with its own config type decides what no config means. A source that the host injected through `Invocation.Source` stays in force; a host that must always have its own settings can remove the flag. `harbor list --no-config` ignores `~/.harbor.toml`. With `EnvPrefix: "HARBOR"`, `HARBOR_NO_CONFIG=1` does the same. A `--config-file` on the line beats the variable, since a flag is more specific than the environment. On the same line the two flags are a usage error, also in completion. Commands with `NoConfig` don't offer it. `Builtins.NoConfig` renames the flag, and an empty name removes it. `App.Check` reports a declared flag with the same name.
 
 Only programs that import `viperconfig` link Viper.
 

@@ -53,11 +53,8 @@ func (s *session) parse() {
 	s.route()
 	s.globalProblems = s.fillFlags(&s.globals.binder)
 
-	if g := s.globals; g.configFlag != nil && g.configFlag.given && g.noConfigFlag != nil && g.noConfigFlag.given {
-		s.globalProblems = append(
-			s.globalProblems,
-			joinLabels([]string{g.configFlag.label(), g.noConfigFlag.label()})+" cannot be used together",
-		)
+	if problem := s.configClash(); problem != "" {
+		s.globalProblems = append(s.globalProblems, problem)
 	}
 }
 
@@ -387,4 +384,15 @@ func (s *session) usesConfigFlag() bool {
 	g := s.globals
 
 	return g.configFlag != nil && g.configFlag.given || g.noConfigFlag != nil && g.noConfigFlag.given
+}
+
+// configClash describes the mistake of both choosing and skipping the config
+// file, or is empty.
+func (s *session) configClash() string {
+	g := s.globals
+	if g.configFlag == nil || g.noConfigFlag == nil || !g.configFlag.given || !g.noConfigFlag.given {
+		return ""
+	}
+
+	return joinLabels([]string{g.configFlag.label(), g.noConfigFlag.label()}) + " cannot be used together"
 }
