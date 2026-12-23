@@ -1,5 +1,0 @@
-kind: Added
-body: 'A command reads and writes files through `io.Files`, so that a test can fake them. A program uses the disk and relative paths mean the directory it started in; `sealeyetest.WithFiles` supplies `sealeyetest.NewFiles`, which keeps files in memory and fails where the disk does.'
-time: 2026-12-23T12:00:00.000000000-05:00
-custom:
-    Issue: '#40'
