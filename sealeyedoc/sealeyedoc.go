@@ -72,6 +72,7 @@ type Entry struct {
 	Negatable  bool     `json:"negatable,omitempty"` // a flag that --no-name turns off
 	Aliases    []string `json:"aliases,omitempty"`   // other long names of a flag
 	Deprecated string   `json:"deprecated,omitempty"`
+	IsDefault  bool     `json:"default_command,omitempty"` // a command that its group runs when none is named
 }
 
 // Describe returns what the documentation says about app. It is a pure
@@ -109,7 +110,7 @@ func entries(in []sealeye.HelpEntry) []Entry {
 		out = append(out, Entry{
 			Name: e.Name, ShortName: e.Short, Type: e.Type, Help: e.Help, Default: e.Default,
 			Required: e.Required, Choices: e.Choices, Env: e.Env, Negatable: e.Negatable,
-			Aliases: e.Aliases, Deprecated: e.Deprecated,
+			Aliases: e.Aliases, Deprecated: e.Deprecated, IsDefault: e.IsDefault,
 		})
 	}
 

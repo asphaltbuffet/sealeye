@@ -76,6 +76,7 @@ func greet(_ context.Context, _ *sealeye.IO, in greetInput) (string, error) {
 | Arguments | `args []string`, which you convert | fields of the same input |
 | Checks | code in `RunE` | rules next to each flag or argument |
 | Subcommands | `root.AddCommand(newGreet())` | `Commands: sealeye.Commands{newGreet()}` |
+| A command with subcommands that also runs by itself | `Run` on the parent | [`Default` on a group](input.md#a-groups-default-command), naming one of its commands |
 | What a command produces | it prints | it returns a result, and Sealeye prints it |
 | `--json` | you write it | every command with a result has it |
 | A command that only does something | `return err` | the result type is `sealeye.None`: `return sealeye.None{}, err` |

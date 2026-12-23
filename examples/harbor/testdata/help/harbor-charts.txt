@@ -5,6 +5,7 @@ Usage:
 
 Available Commands:
   fetch   pretend to download every chart
+  list    list the charts on board (default)
 
 Global Flags:
   -c, --config-file string   config file

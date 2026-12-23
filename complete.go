@@ -73,6 +73,8 @@ func (s *session) complete(ctx context.Context, streams *IO, words []string) (co
 		return s.flagValues(ctx, streams, f, f.label()+"=")
 	case word == "-" || p.isFlag(word):
 		return completion{candidates: s.flagNames()}, nil
+	case s.defaulted != nil:
+		return completion{candidates: s.commandNames(s.defaulted.children)}, nil
 	case s.call == nil:
 		return completion{candidates: s.commandNames(s.info.children)}, nil
 	}
@@ -110,7 +112,7 @@ func (s *session) commandNames(nodes Commands) []candidate {
 		}
 	}
 
-	names := candidates("", commandEntries(current))
+	names := candidates("", commandEntries(current, ""))
 
 	if s.atTop() && !s.wantHelp && s.app.builtins().Help.Long != "" {
 		names = append(names, candidate{value: helpCommand, help: "show help for a command"})

@@ -530,7 +530,58 @@
         {
           "name": "fetch",
           "help": "pretend to download every chart"
+        },
+        {
+          "name": "list",
+          "help": "list the charts on board",
+          "default_command": true
         }
+      ],
+      "global_flags": [
+        {
+          "name": "config-file",
+          "short_name": "c",
+          "type": "string",
+          "help": "config file"
+        },
+        {
+          "name": "help",
+          "short_name": "h",
+          "help": "show help"
+        },
+        {
+          "name": "json",
+          "short_name": "j",
+          "help": "print the result as JSON"
+        },
+        {
+          "name": "no-config",
+          "help": "do not read the config file"
+        },
+        {
+          "name": "plain",
+          "help": "turn off animation and colour"
+        },
+        {
+          "name": "quiet",
+          "short_name": "q",
+          "help": "show less; repeat to show only errors"
+        },
+        {
+          "name": "version",
+          "help": "show the version"
+        }
+      ]
+    },
+    {
+      "path": "harbor charts list",
+      "short": "list the charts on board",
+      "usage": [
+        "harbor charts list [flags]"
+      ],
+      "examples": [
+        "harbor charts",
+        "harbor charts list"
       ],
       "global_flags": [
         {

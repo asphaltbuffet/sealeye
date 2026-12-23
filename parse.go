@@ -297,3 +297,39 @@ func (p *parser) names(token string) bool {
 
 	return true
 }
+
+// flagsOf lists the flags that a token uses, and whether a letter of it names none.
+// After a known flag that takes a value, the rest of a cluster of short flags is that value.
+func (p *parser) flagsOf(token string) ([]*FlagSpec, bool) {
+	if strings.HasPrefix(token, "--") {
+		if f := p.lookup(token); f != nil {
+			return []*FlagSpec{f}, false
+		}
+
+		return nil, true
+	}
+
+	var flags []*FlagSpec
+
+	unknown := false
+
+	for letters := token[1:]; letters != ""; {
+		_, size := utf8.DecodeRuneInString(letters)
+		f := p.short(letters[:size])
+		letters = letters[size:]
+
+		if f == nil {
+			unknown = true // a letter that only a command below knows; assume it takes no value
+
+			continue
+		}
+
+		flags = append(flags, f)
+
+		if strings.HasPrefix(letters, "=") || !f.isBool() && !f.count {
+			break
+		}
+	}
+
+	return flags, unknown
+}

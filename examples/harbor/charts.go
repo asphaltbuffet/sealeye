@@ -24,6 +24,17 @@ type chartsResult struct {
 	Charts int `json:"charts"`
 }
 
+type chartListing struct {
+	Charts   int `json:"charts"`
+	Outdated int `json:"outdated"`
+}
+
+func (l chartListing) WriteText(w io.Writer) error {
+	_, err := fmt.Fprintf(w, "%d charts on board; chart %d is out of date\n", l.Charts, l.Outdated)
+
+	return err
+}
+
 func (r chartsResult) WriteText(w io.Writer) error {
 	_, err := fmt.Fprintf(w, "fetched %d charts\n", r.Charts)
 
@@ -34,7 +45,19 @@ func newCharts() *sealeye.Group {
 	return &sealeye.Group{
 		Name:     "charts",
 		Short:    "work with sea charts",
-		Commands: sealeye.Commands{newFetchCharts()},
+		Default:  "list",
+		Commands: sealeye.Commands{newListCharts(), newFetchCharts()},
+	}
+}
+
+func newListCharts() *sealeye.Command[sealeye.None, chartListing] {
+	return &sealeye.Command[sealeye.None, chartListing]{
+		Name:     "list",
+		Short:    "list the charts on board",
+		Examples: []string{"charts", "charts list"},
+		Run: func(context.Context, *sealeye.IO, sealeye.None) (chartListing, error) {
+			return chartListing{Charts: chartCount, Outdated: oldChart}, nil
+		},
 	}
 }
 

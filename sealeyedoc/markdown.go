@@ -156,6 +156,10 @@ func (p *mdPage) commands(entries []Entry, parent string) {
 			item += ": " + mdEscape(e.Help)
 		}
 
+		if e.IsDefault {
+			item += " (default)"
+		}
+
 		items = append(items, item)
 	}
 

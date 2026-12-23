@@ -112,7 +112,8 @@ type Command[In, Out any] struct {
 	Run func(ctx context.Context, io *IO, in In) (Out, error)
 }
 
-// Group is a named set of commands. Running a group on its own shows its help.
+// Group is a named set of commands. Running a group on its own shows its help,
+// unless Default names a command to run instead.
 type Group struct {
 	Name       string
 	Aliases    []string
@@ -121,6 +122,10 @@ type Group struct {
 	Hidden     bool
 	Deprecated string
 	Commands   Commands
+
+	// Default, if set, is the name of the command in Commands that runs when the
+	// user names none of the group's commands. It takes flags but no arguments.
+	Default string
 
 	// Shared, if set, declares flags for every command under the group that
 	// embeds its struct. See [Share].
@@ -175,6 +180,7 @@ type nodeInfo struct {
 	children          Commands                          // without sections
 	layout            Commands                          // with sections, as declared
 	shared            *SharedFlags                      // a group's shared flags, for the commands under it
+	defaultName       string                            // a group's default command
 	problems          []string                          // mistakes visible without binding
 	noResult          bool                              // the result is None
 	bind              func(shares []*SharedFlags) *call // nil for a group
@@ -191,8 +197,16 @@ type call struct {
 
 func (g *Group) describe() nodeInfo {
 	return nodeInfo{
-		name: g.Name, short: g.Short, long: g.Long, aliases: g.Aliases,
-		hidden: g.Hidden, deprecated: g.Deprecated, children: g.Commands.flat(), layout: g.Commands, shared: g.Shared,
+		name:        g.Name,
+		short:       g.Short,
+		long:        g.Long,
+		aliases:     g.Aliases,
+		hidden:      g.Hidden,
+		deprecated:  g.Deprecated,
+		children:    g.Commands.flat(),
+		layout:      g.Commands,
+		shared:      g.Shared,
+		defaultName: g.Default,
 	}
 }
 

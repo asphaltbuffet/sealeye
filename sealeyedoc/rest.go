@@ -107,6 +107,10 @@ func (r restSections) commands(entries []Entry, parent string) {
 			item += ": " + restEscape(e.Help)
 		}
 
+		if e.IsDefault {
+			item += " (default)"
+		}
+
 		items = append(items, item)
 	}
 

@@ -11,6 +11,7 @@ harbor charts <command> [flags]
 ## Available Commands
 
 - [`fetch`](harbor_charts_fetch.md): pretend to download every chart
+- [`list`](harbor_charts_list.md): list the charts on board (default)
 
 ## Global Flags
 
