@@ -218,6 +218,9 @@ func (s *session) fillSoFar() {
 		return
 	}
 
+	// A Tab must not wait on the disk to check a value that is already there.
+	s.completing = true
+
 	s.fillFlags(s.call.binder)
 
 	for _, f := range s.call.binder.forms {
@@ -235,7 +238,7 @@ func (f field) completion(ctx context.Context, streams *IO, label, prefix string
 	}
 
 	switch {
-	case f.files:
+	case f.files || (f.suggest == nil && len(f.choices) == 0 && namesFile(f.target.Type())):
 		return completion{files: true, prefix: prefix}, nil
 	case f.suggest != nil:
 		// Only the shell's answer may reach stdout.

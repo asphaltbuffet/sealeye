@@ -14,8 +14,12 @@ import (
 // A rule's message reads as the end of a sentence about the value, such as
 // "must be at least 1", because it is printed after the flag and its value.
 type Rule[T any] struct {
-	check   func(T) error
-	choices []string
+	check func(T) error
+
+	// checkWith is set by a rule that needs the files, and by one that wraps
+	// such rules. It takes their place when there are files.
+	checkWith func(T, Files) error
+	choices   []string
 }
 
 // Min accepts values of lo or more.
@@ -89,15 +93,17 @@ func Check[T any](fn func(T) error) Rule[T] {
 // Each applies rules to every value of a list, for a flag that can be repeated.
 // [Args] does this by itself.
 func Each[T any](rules ...Rule[T]) Rule[[]T] {
-	each := Check(func(values []T) error {
+	eachWith := func(values []T, files Files) error {
 		for i, v := range values {
-			if err := checkAll(rules, v); err != nil {
+			if err := checkAll(rules, v, files); err != nil {
 				return &valueError{text: formatValue(reflect.ValueOf(values).Index(i)), err: err}
 			}
 		}
 
 		return nil
-	})
+	}
+
+	each := Rule[[]T]{check: func(values []T) error { return eachWith(values, nil) }, checkWith: eachWith}
 	each.choices = allChoices(rules)
 
 	return each
@@ -105,21 +111,23 @@ func Each[T any](rules ...Rule[T]) Rule[[]T] {
 
 // IfSet applies rules to the value of a pointer, unless the pointer is nil.
 func IfSet[T any](rules ...Rule[T]) Rule[*T] {
-	set := Check(func(v *T) error {
+	setWith := func(v *T, files Files) error {
 		if v == nil {
 			return nil
 		}
 
-		return checkAll(rules, *v)
-	})
+		return checkAll(rules, *v, files)
+	}
+
+	set := Rule[*T]{check: func(v *T) error { return setWith(v, nil) }, checkWith: setWith}
 	set.choices = allChoices(rules)
 
 	return set
 }
 
-func checkAll[T any](rules []Rule[T], v T) error {
+func checkAll[T any](rules []Rule[T], v T, files Files) error {
 	for _, rule := range rules {
-		if err := rule.check(v); err != nil {
+		if err := rule.run(v, files); err != nil {
 			return err
 		}
 	}
@@ -138,3 +146,12 @@ func allChoices[T any](rules []Rule[T]) []string {
 
 // show writes a value the way help does, so that messages and help agree.
 func show[T any](v T) string { return formatValue(reflect.ValueOf(v)) }
+
+// run applies the rule, with the files if it wants them.
+func (r Rule[T]) run(v T, files Files) error {
+	if r.checkWith != nil {
+		return r.checkWith(v, files)
+	}
+
+	return r.check(v)
+}

@@ -474,6 +474,10 @@ func typeName(t reflect.Type) string {
 		return "size"
 	case isMap(t):
 		return "key=value"
+	case t == reflect.TypeFor[Path]():
+		return "path"
+	case t == reflect.TypeFor[File]():
+		return "file"
 	case unmarshals(t):
 		return "value"
 	case t.Kind() == reflect.Pointer:

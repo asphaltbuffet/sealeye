@@ -14,8 +14,10 @@ type session struct {
 	app     *App
 	inv     Invocation
 	globals *globals
-	parser  *parser
-	display *display
+
+	completing bool // answering Tab, so no rule may wait on the files
+	parser     *parser
+	display    *display
 
 	// The command or group the arguments lead to, and the shared flags in scope there.
 	path       string
@@ -227,7 +229,12 @@ func (s *session) readClock() time.Time {
 
 // conv is the context for turning text into values.
 func (s *session) conv() conv {
-	return conv{now: s.now, loc: s.inv.Location}
+	c := conv{now: s.now, loc: s.inv.Location}
+	if !s.completing {
+		c.files = s.files()
+	}
+
+	return c
 }
 
 // enterDefault moves into the default command of the group the arguments led to,

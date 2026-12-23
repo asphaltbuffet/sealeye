@@ -28,7 +28,7 @@ func supported(t reflect.Type) bool {
 	}
 
 	if isMap(t) {
-		return scalar(t.Elem())
+		return scalar(t.Elem()) && !namesFile(t.Elem())
 	}
 
 	return (t.Kind() == reflect.Pointer || t.Kind() == reflect.Slice) && scalar(t.Elem())

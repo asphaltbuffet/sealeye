@@ -38,7 +38,7 @@ type relation struct {
 // field is a typed place for a value, with its rules and default.
 type field struct {
 	target  reflect.Value
-	check   func() error // runs the rules against the current value
+	check   func(Files) error // runs the rules against the current value; Files may be nil
 	choices []string
 	def     string // the default as text; empty if the default is the zero value
 
@@ -291,7 +291,7 @@ func (a ArgSpec) Files() ArgSpec {
 func newField[T any](p *T, rules []Rule[T]) field {
 	f := field{
 		target:  reflect.ValueOf(p).Elem(),
-		check:   func() error { return checkAll(rules, *p) },
+		check:   func(files Files) error { return checkAll(rules, *p, files) },
 		choices: allChoices(rules),
 	}
 
