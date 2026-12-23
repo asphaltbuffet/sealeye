@@ -128,7 +128,7 @@ func TestComplete(t *testing.T) {
 			words: []string{"add", "aoc", "--lang", "go", "--tag", "x", "-v", "--force", "-"},
 			want: []string{
 				"--out", "--tag", "--verbose",
-				"--config-file", "--help", "--json", "--plain", "--quiet", "--version",
+				"--config-file", "--help", "--json", "--no-config", "--plain", "--quiet", "--version",
 			},
 		},
 	} {

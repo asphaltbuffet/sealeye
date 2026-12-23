@@ -15,6 +15,7 @@ harbor <command> [flags]
 
 - [`list`](harbor_list.md): list past sightings
 - [`log`](harbor_log.md): pretend to log a sighting
+- [`scope`](harbor_scope.md): pretend to start a spotting scope
 - [`share`](harbor_share.md): pretend to share the sightings
 - [`survey`](harbor_survey.md): count the seals at every site
 
@@ -29,6 +30,7 @@ harbor <command> [flags]
 - `-c, --config-file` *string*: config file
 - `-h, --help`: show help
 - `-j, --json`: print the result as JSON
+- `--no-config`: do not read the config file
 - `--plain`: turn off animation and colour
 - `-q, --quiet`: show less; repeat to show only errors
 - `--version`: show the version

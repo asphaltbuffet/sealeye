@@ -139,6 +139,10 @@ type FlagName struct{ Long, Short string }
 type Builtins struct {
 	Help, Version, Quiet, JSON, Plain FlagName
 
+	// NoConfig skips the config file for one run. The flag exists only if the app
+	// has a [Config], and the environment variable is EnvPrefix_NO_CONFIG.
+	NoConfig FlagName
+
 	// Completion prints a script for a shell, and Man a manual page. An empty
 	// name removes the command.
 	Completion, Man string
@@ -147,11 +151,12 @@ type Builtins struct {
 // DefaultBuiltins returns the names used when [App.Builtins] is nil.
 func DefaultBuiltins() Builtins {
 	return Builtins{
-		Help:    FlagName{Long: "help", Short: "h"},
-		Version: FlagName{Long: "version"},
-		Quiet:   FlagName{Long: "quiet", Short: "q"},
-		JSON:    FlagName{Long: "json", Short: "j"},
-		Plain:   FlagName{Long: "plain"},
+		Help:     FlagName{Long: "help", Short: "h"},
+		Version:  FlagName{Long: "version"},
+		Quiet:    FlagName{Long: "quiet", Short: "q"},
+		JSON:     FlagName{Long: "json", Short: "j"},
+		Plain:    FlagName{Long: "plain"},
+		NoConfig: FlagName{Long: "no-config"},
 
 		Completion: "completion",
 		Man:        "man",

@@ -3,6 +3,7 @@ package viperconfig
 
 import (
 	"encoding"
+	"errors"
 	"fmt"
 	"maps"
 	"path/filepath"
@@ -16,10 +17,14 @@ import (
 	"github.com/asphaltbuffet/sealeye"
 )
 
+// ErrSkipped is the error of [Unwrap] when --no-config skipped the config file.
+// A handler that has its own config type decides what no config means.
+var ErrSkipped = errors.New("the config file was skipped with --no-config")
+
 // Setup loads the file at path into v. path is empty if the flag wasn't used;
 // Setup then decides where to look, and whether it's an error to find nothing.
 // getenv reads the run's environment; use it instead of [os.Getenv], so that tests
-// stay isolated.
+// stay isolated. Setup does not run for a run that used --no-config.
 type Setup func(v *viper.Viper, path string, getenv func(name string) (string, bool)) error
 
 // New returns a config whose file is chosen with the named flag. setup loads
@@ -61,16 +66,34 @@ func Wrap[T any](
 }
 
 // From returns the Viper that [New] loaded for this run, for settings that
-// aren't flags. Treat it as read-only.
-func From(io *sealeye.IO) (*viper.Viper, error) { return Unwrap[*viper.Viper](io) }
+// aren't flags. Treat it as read-only. With --no-config it is an empty Viper
+// and the error is nil: [Setup] did not run, so neither did its defaults or any check it
+// makes. Use [Unwrap] with [Wrap] to be told, through [ErrSkipped].
+func From(io *sealeye.IO) (*viper.Viper, error) {
+	s, err := io.Source()
+	if err != nil {
+		return nil, err
+	}
 
-// Unwrap returns the value that [Wrap] loaded for this run.
+	if _, ok := s.(sealeye.EmptySource); ok {
+		return viper.New(), nil
+	}
+
+	return Unwrap[*viper.Viper](io)
+}
+
+// Unwrap returns the value that [Wrap] loaded for this run. With --no-config
+// nothing was loaded, and Unwrap returns [ErrSkipped].
 func Unwrap[T any](io *sealeye.IO) (T, error) {
 	var zero T
 
 	s, err := io.Source()
 	if err != nil {
 		return zero, err
+	}
+
+	if _, ok := s.(sealeye.EmptySource); ok {
+		return zero, ErrSkipped
 	}
 
 	loaded, ok := s.(*source[T])

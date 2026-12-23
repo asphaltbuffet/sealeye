@@ -32,6 +32,14 @@ type Config struct {
 	Open func(path string, getenv func(name string) (string, bool)) (Source, error)
 }
 
+// EmptySource is what [IO.Source] returns when --no-config skipped the config
+// file: every setting looks absent. A source that the host injected through
+// [Invocation.Source] is not skipped.
+type EmptySource struct{}
+
+// Lookup finds nothing.
+func (EmptySource) Lookup(string) (Value, bool, error) { return Value{}, false, nil }
+
 const noConfigMessage = "this command does not use a config file"
 
 // openSource returns the run's settings, or nil if it has none.
@@ -41,8 +49,12 @@ func (s *session) openSource() (Source, error) {
 	switch config := s.app.Config; {
 	case s.info.noConfig:
 		return nil, nil //nolint:nilnil // a nil Source means there are no settings
+	case s.configClash() != "":
+		return nil, &UsageError{Problems: []string{s.configClash()}}
 	case s.inv.Source != nil && !chosen:
 		return s.inv.Source, nil
+	case s.globals.noConfig && !chosen:
+		return EmptySource{}, nil
 	case config == nil || config.Open == nil:
 		return nil, nil //nolint:nilnil // a nil Source means there are no settings
 	default:

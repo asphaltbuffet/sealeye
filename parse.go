@@ -17,6 +17,7 @@ type parser struct {
 	problems  []string
 	pending   *FlagSpec               // the last flag, if the line ends before its value
 	ended     bool                    // "--" was seen
+	after     []string                // what follows "--", for a command that keeps it
 	unknown   bool                    // an unknown flag was seen, so args may be wrong
 	misplaced func(label string) bool // reports whether a later command accepts the flag
 }
@@ -106,7 +107,12 @@ func (p *parser) parse(tokens []string) {
 		switch token := tokens[i]; {
 		case token == "--":
 			p.ended = true
-			p.args = append(p.args, tokens[i+1:]...)
+
+			if p.keepsAfter() {
+				p.after = append(p.after, tokens[i+1:]...)
+			} else {
+				p.args = append(p.args, tokens[i+1:]...)
+			}
 
 			return
 		case p.isFlag(token):
@@ -232,8 +238,15 @@ func (p *parser) unknownFlag(label string) {
 		problem += didYouMean(name, p.flagNames(), func(name string) string { return "--" + name })
 	}
 
+	if p.keepsAfter() {
+		problem += " (to pass it on, put it after --)"
+	}
+
 	p.problems = append(p.problems, problem)
 }
+
+// keepsAfter reports whether the command keeps the arguments after "--" apart.
+func (p *parser) keepsAfter() bool { return p.own != nil && p.own.dashes != nil }
 
 // flagNames lists the long names that a mistyped one may be mistaken for.
 func (p *parser) flagNames() []string {

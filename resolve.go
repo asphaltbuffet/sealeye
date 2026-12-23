@@ -52,6 +52,10 @@ func (a *App) Resolve(_ context.Context, inv Invocation) (any, error) {
 func (s *session) parse() {
 	s.route()
 	s.globalProblems = s.fillFlags(&s.globals.binder)
+
+	if problem := s.configClash(); problem != "" {
+		s.globalProblems = append(s.globalProblems, problem)
+	}
 }
 
 func (s *session) resolve() (any, error) {
@@ -69,11 +73,13 @@ func (s *session) resolve() (any, error) {
 		problems = append(problems, s.fillArgs()...)
 	}
 
+	problems = append(problems, s.fillAfterDashes()...)
+
 	b := s.call.binder
 	problems = append(problems, s.fillFlags(b)...)
 	problems = append(problems, s.globalProblems...)
 
-	if f := s.globals.configFlag; f != nil && f.given && s.info.noConfig {
+	if s.usesConfigFlag() && s.info.noConfig {
 		problems = append(problems, noConfigMessage)
 	}
 
@@ -356,4 +362,37 @@ func joinLabels(labels []string) string {
 	}
 
 	return strings.Join(labels, "")
+}
+
+// fillAfterDashes fills the field that takes what follows "--".
+func (s *session) fillAfterDashes() []string {
+	d := s.call.binder.dashes
+	if d == nil || len(s.parser.after) == 0 {
+		return nil
+	}
+
+	if problem := d.fill(s.conv(), d.label(), s.parser.after, ""); problem != "" {
+		return []string{problem}
+	}
+
+	return nil
+}
+
+// usesConfigFlag reports whether the command line has a flag that chooses or
+// skips the config file.
+func (s *session) usesConfigFlag() bool {
+	g := s.globals
+
+	return g.configFlag != nil && g.configFlag.given || g.noConfigFlag != nil && g.noConfigFlag.given
+}
+
+// configClash describes the mistake of both choosing and skipping the config
+// file, or is empty.
+func (s *session) configClash() string {
+	g := s.globals
+	if g.configFlag == nil || g.noConfigFlag == nil || !g.configFlag.given || !g.noConfigFlag.given {
+		return ""
+	}
+
+	return joinLabels([]string{g.configFlag.label(), g.noConfigFlag.label()}) + " cannot be used together"
 }

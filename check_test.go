@@ -256,11 +256,12 @@ func TestDefaultBuiltins(t *testing.T) {
 	got := sealeye.DefaultBuiltins()
 
 	want := sealeye.Builtins{
-		Help:    sealeye.FlagName{Long: "help", Short: "h"},
-		Version: sealeye.FlagName{Long: "version"},
-		Quiet:   sealeye.FlagName{Long: "quiet", Short: "q"},
-		JSON:    sealeye.FlagName{Long: "json", Short: "j"},
-		Plain:   sealeye.FlagName{Long: "plain"},
+		Help:     sealeye.FlagName{Long: "help", Short: "h"},
+		Version:  sealeye.FlagName{Long: "version"},
+		Quiet:    sealeye.FlagName{Long: "quiet", Short: "q"},
+		JSON:     sealeye.FlagName{Long: "json", Short: "j"},
+		Plain:    sealeye.FlagName{Long: "plain"},
+		NoConfig: sealeye.FlagName{Long: "no-config"},
 
 		Completion: "completion", Man: "man",
 	}

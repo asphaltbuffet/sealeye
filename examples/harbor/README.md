@@ -16,6 +16,7 @@ go run ./examples/harbor --help
 | `harbor charts fetch` | a group, and a spinner that becomes a bar | [`charts.go`](charts.go) | [Progress](../../docs/progress.md) |
 | `harbor log grey 80` | arguments, a confirmation | [`log.go`](log.go) | [Prompts](../../docs/prompts.md) |
 | `harbor share --webhook URL --user ann` | aliases, renamed and deprecated flags, flags that go together, at least one of several | [`share.go`](share.go) | [Input](../../docs/input.md) |
+| `harbor scope sandbar -- --zoom 8` | the arguments after `--`, kept for another program | [`scope.go`](scope.go) | [Input](../../docs/input.md) |
 | `harbor login` | a secret | [`login.go`](login.go) | [Prompts](../../docs/prompts.md) |
 
 Add `--json`, `--plain` or `-q` to see how the output changes. `--speed 0.5` slows `survey` and `charts fetch` down

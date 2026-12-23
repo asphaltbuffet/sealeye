@@ -62,6 +62,17 @@ Help shows it as `--[no-]header`. The negative form takes no value, so `--no-hea
 Help names a flag's value after its type, as in `--host string`. `.Placeholder("DATE")` replaces that name, in help and in
 the manual page. `App.Check` rejects a placeholder on a boolean or counting flag, which takes no value.
 
+### Arguments for another program
+
+A command that starts another program needs to know which arguments are the program's. `b.AfterDashes` keeps everything after `--` in a `[]string` field, unread and in order:
+
+```go
+b.Form(sealeye.Arg(&in.Site, "site"))
+b.AfterDashes(&in.ScopeArgs, "scope args")
+```
+
+With it, `harbor scope sandbar -- --zoom 8` fills `Site` with `sandbar` and `ScopeArgs` with `[--zoom 8]`. Built-in flags such as `--help` after `--` are passed on too. These arguments do not count when shapes are matched, and the usage line ends in `[-- <scope args>...]`. On such a command, an unknown flag before `--` is still an error, now with the hint "to pass it on, put it after --"; a mistyped flag is never ignored. Completion offers nothing after `--`. A command that doesn't declare it treats `--` as before: what follows is ordinary arguments.
+
 `Input` runs often, also for help and completion. It must do nothing but declare.
 
 ## Durations and dates
@@ -283,6 +294,10 @@ func loadConfig(v *viper.Viper, path string, getenv func(string) (string, bool))
 
 `viperconfig.From(io)` gives `Run` the `*viper.Viper` for settings without a flag. If your app
 has its own config type, `viperconfig.Wrap` and `Unwrap` carry that instead.
+
+### Skipping the config file
+
+An app with a `Config` also has `--no-config`. With it the config file isn't opened, and every setting looks absent: flags keep their defaults, `IO.Source` returns an empty source instead of an error, and `viperconfig.From` returns an empty Viper. Its `Setup` doesn't run then, so the defaults it installs are absent and a prerequisite that it checks isn't enforced; a handler that needs one checks it itself. `viperconfig.Unwrap` returns `viperconfig.ErrSkipped`, so a handler with its own config type decides what no config means. A source that the host injected through `Invocation.Source` stays in force; a host that must always have its own settings can remove the flag. `harbor list --no-config` ignores `~/.harbor.toml`. With `EnvPrefix: "HARBOR"`, `HARBOR_NO_CONFIG=1` does the same. A `--config-file` on the line beats the variable, since a flag is more specific than the environment. On the same line the two flags are a usage error when the command runs. Completion doesn't report it, but a completion callback that asks `IO.Source` gets that error and no file is opened. Commands with `NoConfig` don't offer it. `Builtins.NoConfig` renames the flag, and an empty name removes it. `App.Check` reports a declared flag with the same name.
 
 Only programs that import `viperconfig` link Viper.
 
