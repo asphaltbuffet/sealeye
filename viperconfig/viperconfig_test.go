@@ -312,3 +312,35 @@ func TestMapFlagFromNestedTable(t *testing.T) {
 		t.Errorf("got %v", err)
 	}
 }
+
+func TestNoConfigGivesAnEmptyViper(t *testing.T) {
+	t.Parallel()
+
+	path := write(t, `language = "py"`)
+
+	var (
+		v      *viper.Viper
+		gotErr error
+	)
+
+	app := newApp(func(io *sealeye.IO) error {
+		v, gotErr = viperconfig.From(io)
+
+		return nil
+	})
+
+	got := sealeyetest.Run(t, app, "--no-config", sealeyetest.UseConfig())
+	if got.Code != 0 || gotErr != nil || v == nil {
+		t.Fatalf("got %+v, %v, %v", got, v, gotErr)
+	}
+
+	if v.IsSet("language") || v.IsSet("level") {
+		t.Errorf("settings %v", v.AllSettings())
+	}
+
+	// The same flag and the file it would have read, side by side.
+	got = sealeyetest.Run(t, app, "-c "+sealeyetest.Quote(path))
+	if got.Code != 0 || !v.IsSet("language") {
+		t.Errorf("without the flag: %+v, %v", got, v.AllSettings())
+	}
+}

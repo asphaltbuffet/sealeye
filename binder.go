@@ -463,6 +463,8 @@ type globals struct {
 	helpFlag, versionFlag *FlagSpec
 	quietFlag, jsonFlag   *FlagSpec
 	configFlag            *FlagSpec
+	noConfigFlag          *FlagSpec
+	noConfig              bool
 }
 
 func (a *App) builtins() Builtins {
@@ -503,6 +505,11 @@ func (a *App) newGlobals() *globals {
 
 	if c := a.Config; c != nil && c.Flag != "" {
 		g.configFlag = g.binder.Flag(&g.configPath, c.Flag, c.Short, c.Help).Files()
+	}
+
+	if n := names.NoConfig; n != (FlagName{}) && a.Config != nil {
+		g.noConfigFlag = g.binder.Flag(&g.noConfig, n.Long, n.Short, "do not read the config file")
+		env(g.noConfigFlag, "NO_CONFIG")
 	}
 
 	if n := names.Version; n != (FlagName{}) {

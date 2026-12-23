@@ -61,16 +61,32 @@ func Wrap[T any](
 }
 
 // From returns the Viper that [New] loaded for this run, for settings that
-// aren't flags. Treat it as read-only.
-func From(io *sealeye.IO) (*viper.Viper, error) { return Unwrap[*viper.Viper](io) }
+// aren't flags. Treat it as read-only. With --no-config it is an empty Viper.
+func From(io *sealeye.IO) (*viper.Viper, error) {
+	s, err := io.Source()
+	if err != nil {
+		return nil, err
+	}
 
-// Unwrap returns the value that [Wrap] loaded for this run.
+	if _, ok := s.(sealeye.EmptySource); ok {
+		return viper.New(), nil
+	}
+
+	return Unwrap[*viper.Viper](io)
+}
+
+// Unwrap returns the value that [Wrap] loaded for this run. With --no-config
+// nothing was loaded, and it is the zero value of T.
 func Unwrap[T any](io *sealeye.IO) (T, error) {
 	var zero T
 
 	s, err := io.Source()
 	if err != nil {
 		return zero, err
+	}
+
+	if _, ok := s.(sealeye.EmptySource); ok {
+		return zero, nil
 	}
 
 	loaded, ok := s.(*source[T])

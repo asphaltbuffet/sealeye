@@ -80,7 +80,7 @@ func TestUnknownFlagHintsAtDashes(t *testing.T) {
 	_, err := runApp().Resolve(t.Context(), args("do main.go --port 80"))
 	wantProblems(t, err, "unknown flag --port (to pass it on, put it after --)")
 
-	plain := oneCommand(func(b *sealeye.Binder, in *struct{}) {})
+	plain := oneCommand(func(*sealeye.Binder, *struct{}) {})
 
 	_, err = plain.Resolve(t.Context(), args("do --port"))
 	wantProblems(t, err, "unknown flag --port")
@@ -101,7 +101,10 @@ func TestAfterDashesInHelp(t *testing.T) {
 		t.Errorf("usage %q; want %q", page.Usage, want)
 	}
 
-	if !slices.ContainsFunc(page.Args, func(e sealeye.HelpEntry) bool { return strings.Contains(e.Name, "program args") }) {
+	if !slices.ContainsFunc(
+		page.Args,
+		func(e sealeye.HelpEntry) bool { return strings.Contains(e.Name, "program args") },
+	) {
 		t.Errorf("args %+v lack the program args", page.Args)
 	}
 }

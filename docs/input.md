@@ -295,6 +295,10 @@ func loadConfig(v *viper.Viper, path string, getenv func(string) (string, bool))
 `viperconfig.From(io)` gives `Run` the `*viper.Viper` for settings without a flag. If your app
 has its own config type, `viperconfig.Wrap` and `Unwrap` carry that instead.
 
+### Skipping the config file
+
+An app with a `Config` also has `--no-config`. With it the config file isn't opened, and every setting looks absent: flags keep their defaults, `IO.Source` returns an empty source instead of an error, and `viperconfig.From` returns an empty Viper. `harbor list --no-config` ignores `~/.harbor.toml`. With `EnvPrefix: "HARBOR"`, `HARBOR_NO_CONFIG=1` does the same. It can't be combined with `--config-file`, and commands with `NoConfig` don't offer it. `Builtins.NoConfig` renames the flag, and an empty name removes it. `App.Check` reports a declared flag with the same name.
+
 Only programs that import `viperconfig` link Viper.
 
 Next: [Output](output.md)

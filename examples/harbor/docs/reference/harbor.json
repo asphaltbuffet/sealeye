@@ -67,6 +67,10 @@
           "help": "print the result as JSON"
         },
         {
+          "name": "no-config",
+          "help": "do not read the config file"
+        },
+        {
           "name": "plain",
           "help": "turn off animation and colour"
         },
@@ -175,6 +179,10 @@
           "help": "print the result as JSON"
         },
         {
+          "name": "no-config",
+          "help": "do not read the config file"
+        },
+        {
           "name": "plain",
           "help": "turn off animation and colour"
         },
@@ -231,6 +239,10 @@
           "name": "json",
           "short_name": "j",
           "help": "print the result as JSON"
+        },
+        {
+          "name": "no-config",
+          "help": "do not read the config file"
         },
         {
           "name": "plain",
@@ -323,6 +335,10 @@
           "help": "print the result as JSON"
         },
         {
+          "name": "no-config",
+          "help": "do not read the config file"
+        },
+        {
           "name": "plain",
           "help": "turn off animation and colour"
         },
@@ -412,6 +428,10 @@
           "help": "print the result as JSON"
         },
         {
+          "name": "no-config",
+          "help": "do not read the config file"
+        },
+        {
           "name": "plain",
           "help": "turn off animation and colour"
         },
@@ -482,6 +502,10 @@
           "help": "print the result as JSON"
         },
         {
+          "name": "no-config",
+          "help": "do not read the config file"
+        },
+        {
           "name": "plain",
           "help": "turn off animation and colour"
         },
@@ -524,6 +548,10 @@
           "name": "json",
           "short_name": "j",
           "help": "print the result as JSON"
+        },
+        {
+          "name": "no-config",
+          "help": "do not read the config file"
         },
         {
           "name": "plain",
@@ -575,6 +603,10 @@
           "help": "print the result as JSON"
         },
         {
+          "name": "no-config",
+          "help": "do not read the config file"
+        },
+        {
           "name": "plain",
           "help": "turn off animation and colour"
         },
@@ -607,6 +639,10 @@
           "name": "help",
           "short_name": "h",
           "help": "show help"
+        },
+        {
+          "name": "no-config",
+          "help": "do not read the config file"
         },
         {
           "name": "plain",

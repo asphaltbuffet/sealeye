@@ -362,7 +362,10 @@ func (s *session) helpData() HelpData {
 		}
 
 		if a := s.call.binder.dashes; a != nil {
-			d.Args = append(d.Args, HelpEntry{Name: strings.Trim(a.usage(), "[]"), Help: "passed on as typed, after --"})
+			d.Args = append(
+				d.Args,
+				HelpEntry{Name: strings.Trim(a.usage(), "[]"), Help: "passed on as typed, after --"},
+			)
 		}
 
 		d.Flags = flagEntries(s.call.binder.flags)
@@ -396,7 +399,8 @@ func (s *session) builtinFlags() []*FlagSpec {
 	var flags []*FlagSpec
 
 	for _, f := range s.globals.binder.flags {
-		if f == s.globals.jsonFlag && s.info.noResult || f == s.globals.configFlag && s.info.noConfig {
+		if f == s.globals.jsonFlag && s.info.noResult ||
+			(f == s.globals.configFlag || f == s.globals.noConfigFlag) && s.info.noConfig {
 			continue
 		}
 

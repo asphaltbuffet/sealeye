@@ -7,7 +7,7 @@ A Go library for building command-line tools whose commands are easy to test.
 - **Typed results.** A command returns a value. Sealeye prints it as text or, with `--json`,
   as JSON.
 - **Short tests.** Run any command line in memory, with no captured globals and no setup.
-- **Built in:** `--help`, `--version`, `--quiet`, `--json`, `--plain`, config files,
+- **Built in:** `--help`, `--version`, `--quiet`, `--json`, `--plain`, `--no-config`, config files,
   environment variables, prompts, progress bars, shell completion, a manual page,
   exit codes and suggestions for typing mistakes.
 

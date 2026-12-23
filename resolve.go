@@ -52,6 +52,13 @@ func (a *App) Resolve(_ context.Context, inv Invocation) (any, error) {
 func (s *session) parse() {
 	s.route()
 	s.globalProblems = s.fillFlags(&s.globals.binder)
+
+	if g := s.globals; g.configFlag != nil && g.configFlag.given && g.noConfigFlag != nil && g.noConfigFlag.given {
+		s.globalProblems = append(
+			s.globalProblems,
+			joinLabels([]string{g.configFlag.label(), g.noConfigFlag.label()})+" cannot be used together",
+		)
+	}
 }
 
 func (s *session) resolve() (any, error) {
@@ -69,17 +76,13 @@ func (s *session) resolve() (any, error) {
 		problems = append(problems, s.fillArgs()...)
 	}
 
-	if d := s.call.binder.dashes; d != nil && len(s.parser.after) > 0 {
-		if problem := d.fill(s.conv(), d.label(), s.parser.after, ""); problem != "" {
-			problems = append(problems, problem)
-		}
-	}
+	problems = append(problems, s.fillAfterDashes()...)
 
 	b := s.call.binder
 	problems = append(problems, s.fillFlags(b)...)
 	problems = append(problems, s.globalProblems...)
 
-	if f := s.globals.configFlag; f != nil && f.given && s.info.noConfig {
+	if s.usesConfigFlag() && s.info.noConfig {
 		problems = append(problems, noConfigMessage)
 	}
 
@@ -362,4 +365,26 @@ func joinLabels(labels []string) string {
 	}
 
 	return strings.Join(labels, "")
+}
+
+// fillAfterDashes fills the field that takes what follows "--".
+func (s *session) fillAfterDashes() []string {
+	d := s.call.binder.dashes
+	if d == nil || len(s.parser.after) == 0 {
+		return nil
+	}
+
+	if problem := d.fill(s.conv(), d.label(), s.parser.after, ""); problem != "" {
+		return []string{problem}
+	}
+
+	return nil
+}
+
+// usesConfigFlag reports whether the command line has a flag that chooses or
+// skips the config file.
+func (s *session) usesConfigFlag() bool {
+	g := s.globals
+
+	return g.configFlag != nil && g.configFlag.given || g.noConfigFlag != nil && g.noConfigFlag.given
 }

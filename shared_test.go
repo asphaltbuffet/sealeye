@@ -249,7 +249,7 @@ func TestHelpShowsSharedFlagsWhereAccepted(t *testing.T) {
 func TestCompletionOffersSharedFlagsWhereAccepted(t *testing.T) {
 	t.Parallel()
 
-	builtins := []string{"--help", "--json", "--plain", "--quiet", "--version", "completion", "help"}
+	builtins := []string{"--help", "--json", "--no-config", "--plain", "--quiet", "--version", "completion", "help"}
 
 	for _, tt := range []struct {
 		line string
