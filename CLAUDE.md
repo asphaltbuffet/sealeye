@@ -71,6 +71,7 @@ links. Judge and document looks with harbor.
 | `io.go`, `prompt.go`, `main.go` | what handlers get, prompts, the real process |
 | `ui.go`, `progress.go`, `display.go` | how things look, tasks, drawing on the terminal |
 | `version/`, `sealeyetest/` | build version, test helpers |
+| `sealeyedoc/` | Markdown, ReST, YAML and JSON reference documentation, for `go generate` |
 | `viperconfig/`, `charmui/` | Viper, the Charm look |
 | `examples/harbor/`, `docs/tapes/` | the example program, and recordings of it |
 | `justfile`, `tools/`, `.changes/` | tasks, the longer ones as scripts; release notes |

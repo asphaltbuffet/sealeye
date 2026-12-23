@@ -111,8 +111,18 @@ func TestShells(t *testing.T) {
 
 				out, user := startShell(t, home, work, tt.hidden, append([]string{path}, shell.args...))
 
-				// A global zshenv may have replaced PATH.
-				send(t, user, "export PATH='"+shellPath(home, tt.hidden)+"'; "+shell.setup+"; echo ready-$((1+1))\r")
+				// A global zshenv may have replaced PATH. The line is sourced from a file,
+				// because a terminal drops what is typed past 4095 bytes and PATH can be long.
+				pathFile := filepath.Join(home, "path.sh")
+				if err := os.WriteFile(
+					pathFile,
+					[]byte("export PATH='"+shellPath(home, tt.hidden)+"'\n"),
+					0o600,
+				); err != nil {
+					t.Fatal(err)
+				}
+
+				send(t, user, "source ~/path.sh; "+shell.setup+"; echo ready-$((1+1))\r")
 				waitFor(t, out, "ready-2")
 				send(t, user, tt.typed+"\r")
 				waitFor(t, out, "RAN "+tt.want)

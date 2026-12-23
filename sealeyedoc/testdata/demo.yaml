@@ -1,0 +1,148 @@
+name: "demo"
+commands:
+  - path: "demo"
+    short: "a demonstration"
+    usage:
+      - "demo <command> [flags]"
+    commands:
+      - name: "completion"
+        help: "print a completion script for your shell"
+      - name: "grp"
+        help: "a group"
+    sections:
+      - title: "Things"
+        commands:
+          - name: "add"
+            help: "add *one* | <two> & `three`"
+    global_flags:
+      - name: "help"
+        short_name: "h"
+        help: "show help"
+      - name: "json"
+        short_name: "j"
+        help: "print the result as JSON"
+      - name: "plain"
+        help: "turn off animation and colour"
+      - name: "quiet"
+        short_name: "q"
+        help: "show less; repeat to show only errors"
+      - name: "version"
+        help: "show the version"
+  - path: "demo add"
+    short: "add *one* | <two> & `three`"
+    long: "Adds things.\n\n# Not a heading\n- not a list\n\nExample:\n  demo add x --force\n\nDone."
+    usage:
+      - "demo add <name> [flags]"
+    deprecated: "use put"
+    aliases:
+      - "a"
+    examples:
+      - "demo add thing --tag a"
+    arguments:
+      - name: "<name>"
+        help: "what to add"
+    flags:
+      - name: "force"
+        short_name: "f"
+        help: "overwrite"
+        negatable: true
+      - name: "hush"
+        help: "less output"
+      - name: "log"
+        type: "string"
+        help: "where"
+        required: true
+        choices:
+          - "a"
+          - "b"
+      - name: "tag"
+        short_name: "t"
+        type: "strings"
+        help: "a tag | with *marks*"
+        env:
+          - "DEMO_TAG"
+    global_flags:
+      - name: "help"
+        short_name: "h"
+        help: "show help"
+      - name: "plain"
+        help: "turn off animation and colour"
+      - name: "quiet"
+        short_name: "q"
+        help: "show less; repeat to show only errors"
+      - name: "version"
+        help: "show the version"
+    exclusive:
+      - - "force"
+        - "hush"
+    together:
+      - - "tag"
+        - "log"
+    at_least_one:
+      - - "force"
+        - "tag"
+  - path: "demo grp"
+    short: "a group"
+    usage:
+      - "demo grp <command> [flags]"
+    commands:
+      - name: "inner"
+        help: "uses the shared flag"
+    global_flags:
+      - name: "help"
+        short_name: "h"
+        help: "show help"
+      - name: "json"
+        short_name: "j"
+        help: "print the result as JSON"
+      - name: "plain"
+        help: "turn off animation and colour"
+      - name: "quiet"
+        short_name: "q"
+        help: "show less; repeat to show only errors"
+      - name: "version"
+        help: "show the version"
+  - path: "demo grp inner"
+    short: "uses the shared flag"
+    usage:
+      - "demo grp inner [flags]"
+    flags:
+      - name: "dir"
+        short_name: "d"
+        type: "string"
+        help: "the directory"
+    global_flags:
+      - name: "help"
+        short_name: "h"
+        help: "show help"
+      - name: "plain"
+        help: "turn off animation and colour"
+      - name: "quiet"
+        short_name: "q"
+        help: "show less; repeat to show only errors"
+      - name: "version"
+        help: "show the version"
+  - path: "demo completion"
+    short: "print a completion script for your shell"
+    long: "Print a script that lets your shell complete demo's commands, flags and values.\n\nbash, in ~/.bashrc:\n  eval \"$(demo completion bash)\"\n\nzsh, in ~/.zshrc, after compinit:\n  source <(demo completion zsh)\n\nfish:\n  demo completion fish > ~/.config/fish/completions/demo.fish\n\nPackages can install the same scripts as files. The one for zsh is called _demo."
+    usage:
+      - "demo completion <shell> [flags]"
+    examples:
+      - "demo completion bash"
+    arguments:
+      - name: "<shell>"
+        choices:
+          - "bash"
+          - "zsh"
+          - "fish"
+    global_flags:
+      - name: "help"
+        short_name: "h"
+        help: "show help"
+      - name: "plain"
+        help: "turn off animation and colour"
+      - name: "quiet"
+        short_name: "q"
+        help: "show less; repeat to show only errors"
+      - name: "version"
+        help: "show the version"

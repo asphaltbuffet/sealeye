@@ -14,6 +14,8 @@ import (
 	"github.com/asphaltbuffet/sealeye/viperconfig"
 )
 
+//go:generate go test . -run Reference -update
+
 func main() { sealeye.Main(newHarbor()) }
 
 func newHarbor() *sealeye.App {

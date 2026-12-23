@@ -6,6 +6,7 @@ Every app offers these besides its own commands.
 - [Shell completion](#shell-completion)
 - [Version](#version)
 - [Manual page](#manual-page)
+- [Reference documentation](#reference-documentation)
 - [Changing the built-ins](#changing-the-built-ins)
 
 ## Help pages
@@ -65,6 +66,44 @@ is for whoever packages the program:
 ```sh
 harbor man > harbor.1
 ```
+
+## Reference documentation
+
+The `sealeyedoc` package writes documentation from the same data as help. Apps that don't import it don't link it, and the app gets no new command. Run it from `go generate`:
+
+```go
+//go:generate go run ./internal/gendocs
+```
+
+```go
+func main() {
+	app := cli.New() // the same App that main runs
+	must(sealeyedoc.Markdown(app).Write("docs/reference"))
+}
+```
+
+| Function | Output |
+|---|---|
+| `Markdown(app)` | one `.md` page for each command and group, such as `harbor_log.md`, linked to each other |
+| `ReST(app)` | the same as `.rst` pages, linked with the `:doc:` role of Sphinx |
+| `YAML(app)`, `JSON(app)` | one document that describes the whole app |
+
+`Markdown` and `ReST` return `sealeyedoc.Files`, and its `Write(dir)` makes the directory and the files. It replaces files with the same names and leaves the others, so pages of a command that you removed or hid stay: empty the directory first, if the generator owns it. A page is named after the command's path with each character other than a letter, digit, `-` or `.` replaced by `_`, so `demo a_b` and `demo a b` would share a name; avoid such names. Every page covers the command's sections, its flags with their defaults, choices and environment variables, the flags it inherits from the app and its groups, and the rules between flags. Hidden commands and flags are left out. The same app always gives the same files, with no dates or version numbers. Text from the app is escaped, so a `*` or `|` in a help text shows as it is.
+
+YAML and JSON use the same field names. `sealeyedoc.Describe(app)` returns the data they encode, and the tags of `sealeyedoc.Document` name the fields:
+
+| Field | Holds |
+|---|---|
+| `name`, `commands` | the app's name, and one entry for the app itself and each command and group |
+| `path`, `short`, `long`, `usage` | what the help page says; `usage` is a list of lines |
+| `deprecated`, `aliases`, `examples` | as in help; examples include the app's name |
+| `commands`, `sections` | the commands on the page that are outside any section, and the sections, each with a `title` and its `commands` |
+| `arguments`, `flags`, `global_flags` | entries with `name`, `short_name`, `type`, `help`, `default`, `required`, `choices`, `env`, `negatable`, `aliases` and `deprecated` |
+| `exclusive`, `together`, `at_least_one` | sets of flag names that are rules between flags |
+
+Fields that are empty are left out.
+
+[`examples/harbor/docs/reference`](../examples/harbor/docs/reference) holds all four for harbor. Its test fails when they are out of date, and `go generate ./examples/harbor` rewrites them. Harbor's definition is in package `main`, which no program can import, so its test does the writing.
 
 ## Changing the built-ins
 

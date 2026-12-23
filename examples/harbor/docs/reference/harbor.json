@@ -1,0 +1,606 @@
+{
+  "name": "harbor",
+  "commands": [
+    {
+      "path": "harbor",
+      "short": "watch seals from the harbor",
+      "long": "Watch seals from the harbor.\n\nThis is an example program for the Sealeye library. Its data is invented,\nand it changes nothing on your computer.",
+      "usage": [
+        "harbor <command> [flags]"
+      ],
+      "commands": [
+        {
+          "name": "charts",
+          "help": "work with sea charts"
+        },
+        {
+          "name": "completion",
+          "help": "print a completion script for your shell"
+        },
+        {
+          "name": "login",
+          "help": "ask for a token, then throw it away"
+        }
+      ],
+      "sections": [
+        {
+          "title": "Sightings",
+          "commands": [
+            {
+              "name": "list",
+              "help": "list past sightings"
+            },
+            {
+              "name": "log",
+              "help": "pretend to log a sighting"
+            },
+            {
+              "name": "share",
+              "help": "pretend to share the sightings"
+            },
+            {
+              "name": "survey",
+              "help": "count the seals at every site"
+            }
+          ]
+        }
+      ],
+      "global_flags": [
+        {
+          "name": "config-file",
+          "short_name": "c",
+          "type": "string",
+          "help": "config file"
+        },
+        {
+          "name": "help",
+          "short_name": "h",
+          "help": "show help"
+        },
+        {
+          "name": "json",
+          "short_name": "j",
+          "help": "print the result as JSON"
+        },
+        {
+          "name": "plain",
+          "help": "turn off animation and colour"
+        },
+        {
+          "name": "quiet",
+          "short_name": "q",
+          "help": "show less; repeat to show only errors"
+        },
+        {
+          "name": "version",
+          "help": "show the version"
+        }
+      ]
+    },
+    {
+      "path": "harbor list",
+      "short": "list past sightings",
+      "usage": [
+        "harbor list [flags]"
+      ],
+      "aliases": [
+        "ls"
+      ],
+      "examples": [
+        "harbor list --species grey",
+        "harbor list --site sandbar --site fog-rock --json",
+        "harbor list --no-header"
+      ],
+      "flags": [
+        {
+          "name": "date",
+          "type": "DATE",
+          "help": "only this day"
+        },
+        {
+          "name": "header",
+          "help": "print the column names",
+          "default": "true",
+          "negatable": true
+        },
+        {
+          "name": "logbook",
+          "type": "string",
+          "help": "the file of sightings",
+          "default": "harbor.log",
+          "env": [
+            "HARBOR_LOGBOOK"
+          ]
+        },
+        {
+          "name": "min",
+          "short_name": "m",
+          "type": "int",
+          "help": "only sightings of at least this many seals",
+          "default": "1",
+          "aliases": [
+            "at-least"
+          ]
+        },
+        {
+          "name": "since",
+          "type": "date",
+          "help": "only this day and later, such as 2026-05-03 or yesterday"
+        },
+        {
+          "name": "site",
+          "type": "strings",
+          "help": "only this site; can be repeated",
+          "choices": [
+            "north-pier",
+            "sandbar",
+            "kelp-point",
+            "fog-rock"
+          ]
+        },
+        {
+          "name": "species",
+          "short_name": "s",
+          "type": "string",
+          "help": "only this species",
+          "choices": [
+            "grey",
+            "harbor",
+            "ringed"
+          ],
+          "env": [
+            "HARBOR_SPECIES"
+          ]
+        }
+      ],
+      "global_flags": [
+        {
+          "name": "config-file",
+          "short_name": "c",
+          "type": "string",
+          "help": "config file"
+        },
+        {
+          "name": "help",
+          "short_name": "h",
+          "help": "show help"
+        },
+        {
+          "name": "json",
+          "short_name": "j",
+          "help": "print the result as JSON"
+        },
+        {
+          "name": "plain",
+          "help": "turn off animation and colour"
+        },
+        {
+          "name": "quiet",
+          "short_name": "q",
+          "help": "show less; repeat to show only errors"
+        },
+        {
+          "name": "version",
+          "help": "show the version"
+        }
+      ]
+    },
+    {
+      "path": "harbor survey",
+      "short": "count the seals at every site",
+      "long": "Count the seals at every site.\n\nOne site is always too foggy, so the survey ends with an error.",
+      "usage": [
+        "harbor survey [flags]"
+      ],
+      "examples": [
+        "harbor survey",
+        "harbor survey --boats 4 --speed 0.5"
+      ],
+      "flags": [
+        {
+          "name": "boats",
+          "short_name": "b",
+          "type": "int",
+          "help": "how many sites to visit at once",
+          "default": "2"
+        },
+        {
+          "name": "speed",
+          "type": "float",
+          "help": "how fast to go; 0.5 is half speed",
+          "default": "1"
+        }
+      ],
+      "global_flags": [
+        {
+          "name": "config-file",
+          "short_name": "c",
+          "type": "string",
+          "help": "config file"
+        },
+        {
+          "name": "help",
+          "short_name": "h",
+          "help": "show help"
+        },
+        {
+          "name": "json",
+          "short_name": "j",
+          "help": "print the result as JSON"
+        },
+        {
+          "name": "plain",
+          "help": "turn off animation and colour"
+        },
+        {
+          "name": "quiet",
+          "short_name": "q",
+          "help": "show less; repeat to show only errors"
+        },
+        {
+          "name": "version",
+          "help": "show the version"
+        }
+      ]
+    },
+    {
+      "path": "harbor log",
+      "short": "pretend to log a sighting",
+      "usage": [
+        "harbor log <species> <count> [flags]"
+      ],
+      "examples": [
+        "harbor log grey 12 --site sandbar",
+        "harbor log harbor 80 --yes",
+        "harbor log ringed 2 --pick"
+      ],
+      "arguments": [
+        {
+          "name": "<species>",
+          "help": "what you saw",
+          "choices": [
+            "grey",
+            "harbor",
+            "ringed"
+          ]
+        },
+        {
+          "name": "<count>",
+          "help": "how many you saw"
+        }
+      ],
+      "flags": [
+        {
+          "name": "logbook",
+          "type": "string",
+          "help": "the file of sightings",
+          "default": "harbor.log",
+          "env": [
+            "HARBOR_LOGBOOK"
+          ]
+        },
+        {
+          "name": "pick",
+          "help": "choose the site from a list"
+        },
+        {
+          "name": "site",
+          "type": "string",
+          "help": "where you saw them",
+          "default": "north-pier",
+          "choices": [
+            "north-pier",
+            "sandbar",
+            "kelp-point",
+            "fog-rock"
+          ]
+        },
+        {
+          "name": "yes",
+          "short_name": "y",
+          "help": "don't ask about large counts"
+        }
+      ],
+      "global_flags": [
+        {
+          "name": "config-file",
+          "short_name": "c",
+          "type": "string",
+          "help": "config file"
+        },
+        {
+          "name": "help",
+          "short_name": "h",
+          "help": "show help"
+        },
+        {
+          "name": "json",
+          "short_name": "j",
+          "help": "print the result as JSON"
+        },
+        {
+          "name": "plain",
+          "help": "turn off animation and colour"
+        },
+        {
+          "name": "quiet",
+          "short_name": "q",
+          "help": "show less; repeat to show only errors"
+        },
+        {
+          "name": "version",
+          "help": "show the version"
+        }
+      ]
+    },
+    {
+      "path": "harbor share",
+      "short": "pretend to share the sightings",
+      "usage": [
+        "harbor share [flags]"
+      ],
+      "examples": [
+        "harbor share --email me@example.org",
+        "harbor share --webhook https://example.org/hook --user ann --password secret"
+      ],
+      "flags": [
+        {
+          "name": "email",
+          "type": "string",
+          "help": "where to send them by email",
+          "aliases": [
+            "to"
+          ]
+        },
+        {
+          "name": "header",
+          "type": "key=value",
+          "help": "a header to send with the webhook, as name=value; can be repeated",
+          "env": [
+            "HARBOR_HEADERS"
+          ]
+        },
+        {
+          "name": "insecure",
+          "help": "allow a webhook over http",
+          "deprecated": "webhooks must use https"
+        },
+        {
+          "name": "max-size",
+          "type": "size",
+          "help": "the largest attachment to send",
+          "default": "10MB"
+        },
+        {
+          "name": "password",
+          "type": "string",
+          "help": "the webhook's password",
+          "env": [
+            "HARBOR_PASSWORD"
+          ]
+        },
+        {
+          "name": "user",
+          "type": "string",
+          "help": "the webhook's user"
+        },
+        {
+          "name": "webhook",
+          "type": "string",
+          "help": "where to post them"
+        }
+      ],
+      "global_flags": [
+        {
+          "name": "config-file",
+          "short_name": "c",
+          "type": "string",
+          "help": "config file"
+        },
+        {
+          "name": "help",
+          "short_name": "h",
+          "help": "show help"
+        },
+        {
+          "name": "json",
+          "short_name": "j",
+          "help": "print the result as JSON"
+        },
+        {
+          "name": "plain",
+          "help": "turn off animation and colour"
+        },
+        {
+          "name": "quiet",
+          "short_name": "q",
+          "help": "show less; repeat to show only errors"
+        },
+        {
+          "name": "version",
+          "help": "show the version"
+        }
+      ],
+      "together": [
+        [
+          "user",
+          "password"
+        ]
+      ],
+      "at_least_one": [
+        [
+          "email",
+          "webhook"
+        ]
+      ]
+    },
+    {
+      "path": "harbor charts",
+      "short": "work with sea charts",
+      "usage": [
+        "harbor charts <command> [flags]"
+      ],
+      "commands": [
+        {
+          "name": "fetch",
+          "help": "pretend to download every chart"
+        }
+      ],
+      "global_flags": [
+        {
+          "name": "config-file",
+          "short_name": "c",
+          "type": "string",
+          "help": "config file"
+        },
+        {
+          "name": "help",
+          "short_name": "h",
+          "help": "show help"
+        },
+        {
+          "name": "json",
+          "short_name": "j",
+          "help": "print the result as JSON"
+        },
+        {
+          "name": "plain",
+          "help": "turn off animation and colour"
+        },
+        {
+          "name": "quiet",
+          "short_name": "q",
+          "help": "show less; repeat to show only errors"
+        },
+        {
+          "name": "version",
+          "help": "show the version"
+        }
+      ]
+    },
+    {
+      "path": "harbor charts fetch",
+      "short": "pretend to download every chart",
+      "usage": [
+        "harbor charts fetch [flags]"
+      ],
+      "examples": [
+        "harbor charts fetch"
+      ],
+      "flags": [
+        {
+          "name": "speed",
+          "type": "float",
+          "help": "how fast to go; 0.5 is half speed",
+          "default": "1"
+        }
+      ],
+      "global_flags": [
+        {
+          "name": "config-file",
+          "short_name": "c",
+          "type": "string",
+          "help": "config file"
+        },
+        {
+          "name": "help",
+          "short_name": "h",
+          "help": "show help"
+        },
+        {
+          "name": "json",
+          "short_name": "j",
+          "help": "print the result as JSON"
+        },
+        {
+          "name": "plain",
+          "help": "turn off animation and colour"
+        },
+        {
+          "name": "quiet",
+          "short_name": "q",
+          "help": "show less; repeat to show only errors"
+        },
+        {
+          "name": "version",
+          "help": "show the version"
+        }
+      ]
+    },
+    {
+      "path": "harbor login",
+      "short": "ask for a token, then throw it away",
+      "long": "Ask for a token, then throw it away.\n\nThe token comes from $HARBOR_TOKEN or a prompt. There is no flag for it,\nbecause other users can see a program's flags.",
+      "usage": [
+        "harbor login [flags]"
+      ],
+      "global_flags": [
+        {
+          "name": "config-file",
+          "short_name": "c",
+          "type": "string",
+          "help": "config file"
+        },
+        {
+          "name": "help",
+          "short_name": "h",
+          "help": "show help"
+        },
+        {
+          "name": "plain",
+          "help": "turn off animation and colour"
+        },
+        {
+          "name": "quiet",
+          "short_name": "q",
+          "help": "show less; repeat to show only errors"
+        },
+        {
+          "name": "version",
+          "help": "show the version"
+        }
+      ]
+    },
+    {
+      "path": "harbor completion",
+      "short": "print a completion script for your shell",
+      "long": "Print a script that lets your shell complete harbor's commands, flags and values.\n\nbash, in ~/.bashrc:\n  eval \"$(harbor completion bash)\"\n\nzsh, in ~/.zshrc, after compinit:\n  source <(harbor completion zsh)\n\nfish:\n  harbor completion fish > ~/.config/fish/completions/harbor.fish\n\nPackages can install the same scripts as files. The one for zsh is called _harbor.",
+      "usage": [
+        "harbor completion <shell> [flags]"
+      ],
+      "examples": [
+        "harbor completion bash"
+      ],
+      "arguments": [
+        {
+          "name": "<shell>",
+          "choices": [
+            "bash",
+            "zsh",
+            "fish"
+          ]
+        }
+      ],
+      "global_flags": [
+        {
+          "name": "help",
+          "short_name": "h",
+          "help": "show help"
+        },
+        {
+          "name": "plain",
+          "help": "turn off animation and colour"
+        },
+        {
+          "name": "quiet",
+          "short_name": "q",
+          "help": "show less; repeat to show only errors"
+        },
+        {
+          "name": "version",
+          "help": "show the version"
+        }
+      ]
+    }
+  ]
+}
