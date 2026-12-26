@@ -1,0 +1,5 @@
+kind: Fixed
+body: '`Min`, `Max` and `Range` reject NaN. A float flag or argument given `nan` used to pass these rules.'
+custom:
+    Issue: '#78'
+time: 2026-12-26T00:00:01Z
