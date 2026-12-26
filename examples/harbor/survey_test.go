@@ -24,6 +24,7 @@ func TestSurvey(t *testing.T) {
 ✓ sandbar     25 seals
 ✓ kelp-point  31 seals
 ✗ fog-rock    too foggy to count
+warning: kelp-point is crowded: 31 seals on the haul-out
 `
 		wantErr := `north-pier
 sandbar
@@ -139,6 +140,20 @@ func TestSurveyColours(t *testing.T) {
 			if !strings.Contains(got.Stdout, want) {
 				t.Errorf("%q is missing from:\n%s", want, got.Stdout)
 			}
+		}
+	})
+}
+
+func TestSurveyWarningsAreInTheJSON(t *testing.T) {
+	t.Parallel()
+
+	synctest.Test(t, func(t *testing.T) {
+		got := sealeyetest.Run(t, newHarbor(), "survey --json")
+		want := `"warnings": [
+    "kelp-point is crowded: 31 seals on the haul-out"
+  ]`
+		if !strings.Contains(got.Stdout, want) {
+			t.Errorf("stdout:\n%s", got.Stdout)
 		}
 	})
 }

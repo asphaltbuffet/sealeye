@@ -17,6 +17,10 @@ type surveyInput struct {
 	Speed float64
 }
 
+// crowdedOver is how many seals a haul-out takes before the survey says it is
+// crowded.
+const crowdedOver = 30
+
 type siteCount struct {
 	Site  string `json:"site"`
 	Seals int    `json:"seals"`
@@ -24,7 +28,8 @@ type siteCount struct {
 }
 
 type surveyResult struct {
-	Sites []siteCount `json:"sites"`
+	Sites    []siteCount      `json:"sites"`
+	Warnings sealeye.Warnings `json:"warnings"`
 }
 
 func (r surveyResult) WriteText(w io.Writer) error {
@@ -40,7 +45,11 @@ func (r surveyResult) WriteText(w io.Writer) error {
 		table.Row(paint(role, mark)+" "+s.Site, paint(role, text))
 	}
 
-	return table.Flush()
+	if err := table.Flush(); err != nil {
+		return err
+	}
+
+	return r.Warnings.Print(w)
 }
 
 func newSurvey() *sealeye.Command[surveyInput, surveyResult] {
@@ -92,6 +101,13 @@ func survey(ctx context.Context, io *sealeye.IO, in surveyInput) (surveyResult, 
 	})
 	if err != nil {
 		return surveyResult{}, err
+	}
+
+	for _, s := range result.Sites {
+		if s.Seals > crowdedOver {
+			result.Warnings = append(result.Warnings,
+				fmt.Sprintf("%s is crowded: %d seals on the haul-out", s.Site, s.Seals))
+		}
 	}
 
 	failed := 0

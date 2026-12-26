@@ -104,6 +104,7 @@ kelp-point: done (31 seals)
 ✓ sandbar     25 seals
 ✓ kelp-point  31 seals
 ✗ fog-rock    too foggy to count
+warning: kelp-point is crowded: 31 seals on the haul-out
 harbor: 1 of 4 sites failed
 ```
 

@@ -15,6 +15,10 @@ _Avoid_: output, response
 **Output**:
 Everything a run prints: the result, and also status lines, warnings, progress and errors.
 
+**Warning**:
+Something to notice that doesn't stop the run. One that the command found out, and that a script needs too, is part of the **Result**. One about the run itself is printed beside it.
+_Avoid_: remark, notice
+
 **Command**:
 Something the user can run. It takes an input and returns a result.
 _Avoid_: action, node
