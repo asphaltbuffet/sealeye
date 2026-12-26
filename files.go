@@ -16,7 +16,9 @@ import (
 // Errors are [*fs.PathError] values, so that [errors.Is] with [fs.ErrNotExist] and
 // the like work with every implementation.
 type Files interface {
-	// Open opens a file or a directory for reading.
+	// Open opens a file or a directory for reading. An opened directory
+	// implements [fs.ReadDirFile]. The order of its entries isn't promised, so a
+	// command that cares sorts them.
 	Open(path string) (fs.File, error)
 
 	// Create creates a file, or truncates it, for writing. The directory must

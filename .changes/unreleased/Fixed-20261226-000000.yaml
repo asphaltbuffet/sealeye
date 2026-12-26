@@ -1,0 +1,5 @@
+kind: Fixed
+body: A directory opened from `sealeyetest.Files` can be listed with `fs.ReadDirFile`, as on a disk. Other implementations of `sealeye.Files` are now expected to return an `fs.ReadDirFile` for a directory. Its entries are in no promised order, so sort them if the order matters.
+custom:
+    Issue: '#75'
+time: 2026-12-26T00:00:00Z

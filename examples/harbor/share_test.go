@@ -80,14 +80,20 @@ func TestShare(t *testing.T) {
 func TestShareAttachChecksTheDirectory(t *testing.T) {
 	t.Parallel()
 
-	files := sealeyetest.WithFiles(sealeyetest.NewFiles(map[string]string{"/photos/seal.jpg": "", "/notes.txt": ""}))
+	memory := sealeyetest.NewFiles(map[string]string{
+		"/photos/seal.jpg": "", "/photos/pup.jpg": "", "/photos/raw/seal.raw": "",
+		"/one/seal.jpg": "", "/notes.txt": "",
+	})
+	files := sealeyetest.WithFiles(memory)
 
 	tests := []struct {
 		name, line, stdout, stderr string
 		code                       int
 	}{
 		{name: "a directory", line: "share --email me@example.org --attach /photos",
-			stdout: "shared the sightings with me@example.org with the photos in /photos\n"},
+			stdout: "shared the sightings with me@example.org with 2 photos from /photos\n"},
+		{name: "a single photo", line: "share --email me@example.org --attach /one",
+			stdout: "shared the sightings with me@example.org with 1 photo from /one\n"},
 		{name: "a file", line: "share --email me@example.org --attach /notes.txt", code: 2,
 			stderr: "--attach"},
 		{name: "nothing there", line: "share --email me@example.org --attach /nope", code: 2,
