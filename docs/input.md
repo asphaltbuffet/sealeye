@@ -145,6 +145,8 @@ They look through `IO.Files`, so a test checks them in memory. Harbor's `share` 
 b.Flag(&in.Attach, "attach", "", "a directory of photos to send with them", sealeye.Dir())
 ```
 
+To list the directory, the handler opens it through `io.Files` and asserts the file to `fs.ReadDirFile`. That works on the disk and in memory.
+
 A path that fails says why, as in `--attach "/notes.txt" is not a directory`. A `Path` with no rule isn't checked. A default that nothing replaces is checked too, after the sources are read, and its message ends in `(from default)`. Completion never checks, so a Tab doesn't wait on the disk.
 
 A `File` is a name that a handler opens when it needs the contents. **It opens lazily.** Reading the input never

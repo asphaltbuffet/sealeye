@@ -37,6 +37,8 @@ const (
 	opStat   = "stat"
 	opRemove = "remove"
 	opMkdir  = "mkdir"
+
+	opReadDir = "readdir"
 )
 
 // NewFiles returns files with the given contents, by absolute path. The
@@ -139,7 +141,28 @@ func (f *Files) Open(raw string) (fs.File, error) {
 		return nil, err
 	}
 
-	return &openFile{reader: bytes.NewReader(slices.Clone(n.data)), info: n.info(path)}, nil
+	opened := &openFile{reader: bytes.NewReader(slices.Clone(n.data)), info: n.info(path)}
+	if n.dir {
+		opened.entries = f.entries(path)
+	}
+
+	return opened, nil
+}
+
+// entries describes what is directly in a directory, by name, with the lock held.
+func (f *Files) entries(dir string) []fs.DirEntry {
+	var entries []fs.DirEntry
+
+	for path, n := range f.nodes {
+		// The root is its own parent.
+		if path != dir && filepath.Dir(path) == dir {
+			entries = append(entries, fs.FileInfoToDirEntry(n.info(path)))
+		}
+	}
+
+	slices.SortFunc(entries, func(a, b fs.DirEntry) int { return strings.Compare(a.Name(), b.Name()) })
+
+	return entries
 }
 
 // Create implements [sealeye.Files].
@@ -314,6 +337,33 @@ type openFile struct {
 	reader *bytes.Reader
 	info   fs.FileInfo
 	closed atomic.Bool
+
+	// entries is what ReadDir has yet to return, of a directory.
+	entries []fs.DirEntry
+}
+
+// ReadDir implements [fs.ReadDirFile].
+func (o *openFile) ReadDir(n int) ([]fs.DirEntry, error) {
+	switch {
+	case o.closed.Load():
+		return nil, &fs.PathError{Op: opReadDir, Path: o.info.Name(), Err: fs.ErrClosed}
+	case !o.info.IsDir():
+		return nil, &fs.PathError{Op: opReadDir, Path: o.info.Name(), Err: errNotDir}
+	}
+
+	count := len(o.entries)
+	if n > 0 {
+		if count == 0 {
+			return nil, io.EOF
+		}
+
+		count = min(n, count)
+	}
+
+	read := o.entries[:count:count]
+	o.entries = o.entries[count:]
+
+	return read, nil
 }
 
 func (o *openFile) Read(p []byte) (int, error) {

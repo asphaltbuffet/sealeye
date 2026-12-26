@@ -79,6 +79,189 @@ func write(t *testing.T, files sealeye.Files, path, text string) {
 	}
 }
 
+// openDir opens a directory that the test means to list.
+func openDir(t *testing.T, files sealeye.Files, path string) fs.ReadDirFile {
+	t.Helper()
+
+	f, err := files.Open(path)
+	if err != nil {
+		t.Fatalf("Open %s: %v", path, err)
+	}
+
+	dir, ok := f.(fs.ReadDirFile)
+	if !ok {
+		t.Fatalf("Open %s: %T is not an fs.ReadDirFile", path, f)
+	}
+
+	return dir
+}
+
+// names lists entries as their names, a directory's with a slash.
+func names(entries []fs.DirEntry) []string {
+	var list []string
+
+	for _, entry := range entries {
+		name := entry.Name()
+		if entry.IsDir() {
+			name += "/"
+		}
+
+		list = append(list, name)
+	}
+
+	return list
+}
+
+// listed is a directory with two files, a full directory and an empty one.
+func listed(t *testing.T) *sealeyetest.Files {
+	t.Helper()
+
+	files := sealeyetest.NewFiles(map[string]string{"/d/b.txt": "bee", "/d/a.txt": "", "/d/c/deep.txt": ""})
+	if err := files.MkdirAll("/d/empty", 0o750); err != nil {
+		t.Fatal(err)
+	}
+
+	return files
+}
+
+func TestFilesReadDirListsDirectChildrenByName(t *testing.T) {
+	t.Parallel()
+
+	got, err := openDir(t, listed(t), "/d").ReadDir(-1)
+	if want := []string{"a.txt", "b.txt", "c/", "empty/"}; err != nil || !slices.Equal(names(got), want) {
+		t.Errorf("got %v and %v, want %v", names(got), err, want)
+	}
+}
+
+func TestFilesReadDirInSteps(t *testing.T) {
+	t.Parallel()
+
+	dir := openDir(t, listed(t), "/d")
+
+	for _, want := range [][]string{{"a.txt", "b.txt", "c/"}, {"empty/"}} {
+		got, err := dir.ReadDir(3)
+		if err != nil || !slices.Equal(names(got), want) {
+			t.Errorf("got %v and %v, want %v", names(got), err, want)
+		}
+	}
+
+	if got, err := dir.ReadDir(3); len(got) != 0 || !errors.Is(err, io.EOF) {
+		t.Errorf("got %v and %v at the end, want io.EOF", names(got), err)
+	}
+
+	if got, err := dir.ReadDir(0); len(got) != 0 || err != nil {
+		t.Errorf("got %v and %v for the rest, want nothing", names(got), err)
+	}
+}
+
+func TestFilesReadDirReturnsWhatIsLeft(t *testing.T) {
+	t.Parallel()
+
+	dir := openDir(t, listed(t), "/d")
+	if _, err := dir.ReadDir(1); err != nil {
+		t.Fatal(err)
+	}
+
+	got, err := dir.ReadDir(0)
+	if want := []string{"b.txt", "c/", "empty/"}; err != nil || !slices.Equal(names(got), want) {
+		t.Errorf("got %v and %v, want %v", names(got), err, want)
+	}
+}
+
+func TestFilesReadDirOfAnEmptyDirectory(t *testing.T) {
+	t.Parallel()
+
+	files := listed(t)
+
+	if got, err := openDir(t, files, "/d/empty").ReadDir(-1); len(got) != 0 || err != nil {
+		t.Errorf("got %v and %v, want nothing", names(got), err)
+	}
+
+	if got, err := openDir(t, files, "/d/empty").ReadDir(1); len(got) != 0 || !errors.Is(err, io.EOF) {
+		t.Errorf("got %v and %v, want io.EOF", names(got), err)
+	}
+}
+
+func TestFilesReadDirRefusals(t *testing.T) {
+	t.Parallel()
+
+	files := listed(t)
+	closed := openDir(t, files, "/d")
+
+	if err := closed.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	var pathErr *fs.PathError
+
+	if _, err := closed.ReadDir(-1); !errors.As(err, &pathErr) || !errors.Is(err, fs.ErrClosed) {
+		t.Errorf("got %v after Close, want a *fs.PathError wrapping fs.ErrClosed", err)
+	}
+
+	if _, err := openDir(t, files, "/d/a.txt").ReadDir(-1); !errors.As(err, &pathErr) {
+		t.Errorf("got %v for a file, want a *fs.PathError", err)
+	}
+}
+
+func TestFilesReadDirEntriesAgreeWithStat(t *testing.T) {
+	t.Parallel()
+
+	files := listed(t)
+
+	entries, err := openDir(t, files, "/d").ReadDir(-1)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for _, entry := range entries {
+		want, statErr := files.Stat("/d/" + entry.Name())
+		if statErr != nil {
+			t.Fatal(statErr)
+		}
+
+		got, infoErr := entry.Info()
+		if infoErr != nil || got.Name() != want.Name() || got.Size() != want.Size() || got.Mode() != want.Mode() {
+			t.Errorf("got info %v and %v, want %v", got, infoErr, want)
+		}
+
+		if entry.IsDir() != want.IsDir() || entry.Type() != want.Mode().Type() {
+			t.Errorf("%s: got type %v, want %v", entry.Name(), entry.Type(), want.Mode().Type())
+		}
+	}
+}
+
+func TestFilesReadDirShowsWhatWasThereAtOpen(t *testing.T) {
+	t.Parallel()
+
+	files := listed(t)
+	dir := openDir(t, files, "/d")
+
+	write(t, files, "/d/new.txt", "new")
+	write(t, files, "/d/b.txt", "longer than before")
+
+	if err := files.Remove("/d/a.txt"); err != nil {
+		t.Fatal(err)
+	}
+
+	got, err := dir.ReadDir(-1)
+	if want := []string{"a.txt", "b.txt", "c/", "empty/"}; err != nil || !slices.Equal(names(got), want) {
+		t.Fatalf("got %v and %v, want %v", names(got), err, want)
+	}
+
+	if info, infoErr := got[1].Info(); infoErr != nil || info.Size() != int64(len("bee")) {
+		t.Errorf("got info %v and %v, want the size at Open", info, infoErr)
+	}
+}
+
+func TestFilesReadDirOfTheRootLeavesItOut(t *testing.T) {
+	t.Parallel()
+
+	got, err := openDir(t, listed(t), "/").ReadDir(-1)
+	if want := []string{"d/"}; err != nil || !slices.Equal(names(got), want) {
+		t.Errorf("got %v and %v, want %v", names(got), err, want)
+	}
+}
+
 func TestFilesCreateWritesAndTruncates(t *testing.T) {
 	t.Parallel()
 

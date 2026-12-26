@@ -2,6 +2,8 @@ package main
 
 import (
 	"context"
+	"fmt"
+	"io/fs"
 	"maps"
 	"slices"
 	"strings"
@@ -52,7 +54,7 @@ func newShare() *sealeye.Command[shareInput, string] {
 	}
 }
 
-func share(_ context.Context, _ *sealeye.IO, in shareInput) (string, error) {
+func share(_ context.Context, io *sealeye.IO, in shareInput) (string, error) {
 	text := "shared the sightings with "
 
 	for _, where := range []string{in.Email, in.Webhook} {
@@ -72,7 +74,17 @@ func share(_ context.Context, _ *sealeye.IO, in shareInput) (string, error) {
 	}
 
 	if in.Attach != "" {
-		text += " with the photos in " + string(in.Attach)
+		photos, err := countPhotos(io.Files, string(in.Attach))
+		if err != nil {
+			return "", err
+		}
+
+		plural := "s"
+		if photos == 1 {
+			plural = ""
+		}
+
+		text += fmt.Sprintf(" with %d photo%s from %s", photos, plural, in.Attach)
 	}
 
 	if len(in.Headers) > 0 {
@@ -80,6 +92,36 @@ func share(_ context.Context, _ *sealeye.IO, in shareInput) (string, error) {
 	}
 
 	return text, nil
+}
+
+// countPhotos counts the photos in a directory. Harbor takes every entry that
+// isn't a directory to be one.
+func countPhotos(files sealeye.Files, path string) (int, error) {
+	f, err := files.Open(path)
+	if err != nil {
+		return 0, err
+	}
+	defer f.Close()
+
+	dir, ok := f.(fs.ReadDirFile)
+	if !ok {
+		return 0, fmt.Errorf("%s can't be listed", path)
+	}
+
+	entries, err := dir.ReadDir(-1)
+	if err != nil {
+		return 0, err
+	}
+
+	photos := 0
+
+	for _, entry := range entries {
+		if !entry.IsDir() {
+			photos++
+		}
+	}
+
+	return photos, nil
 }
 
 // headerList lists the headers as name=value, in name order.
