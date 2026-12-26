@@ -22,36 +22,39 @@ type Rule[T any] struct {
 	choices   []string
 }
 
+// Min, Max and Range ask whether a value is within its bounds, not whether it is
+// outside them: every comparison with NaN is false, so NaN must fail the first.
+
 // Min accepts values of lo or more.
 func Min[T cmp.Ordered](lo T) Rule[T] {
 	return Check(func(v T) error {
-		if v < lo {
-			return fmt.Errorf("must be at least %s", show(lo))
+		if v >= lo {
+			return nil
 		}
 
-		return nil
+		return fmt.Errorf("must be at least %s", show(lo))
 	})
 }
 
 // Max accepts values of hi or less.
 func Max[T cmp.Ordered](hi T) Rule[T] {
 	return Check(func(v T) error {
-		if v > hi {
-			return fmt.Errorf("must be at most %s", show(hi))
+		if v <= hi {
+			return nil
 		}
 
-		return nil
+		return fmt.Errorf("must be at most %s", show(hi))
 	})
 }
 
 // Range accepts values from lo to hi, including both.
 func Range[T cmp.Ordered](lo, hi T) Rule[T] {
 	return Check(func(v T) error {
-		if v < lo || v > hi {
-			return fmt.Errorf("must be between %s and %s", show(lo), show(hi))
+		if v >= lo && v <= hi {
+			return nil
 		}
 
-		return nil
+		return fmt.Errorf("must be between %s and %s", show(lo), show(hi))
 	})
 }
 
