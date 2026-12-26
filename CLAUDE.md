@@ -67,7 +67,7 @@ links. Judge and document looks with harbor.
 | `help.go`, `suggest.go` | help pages, "did you mean" |
 | `complete.go`, `shells.go`, `scripts/` | what could come next on a line; answering bash, zsh and fish |
 | `builtin.go`, `man.go` | the `completion` and `man` commands, the manual page |
-| `text.go` | styles and tables in results |
+| `text.go` | styles, tables and warnings in results |
 | `io.go`, `prompt.go`, `main.go` | what handlers get, prompts, the real process |
 | `ui.go`, `progress.go`, `display.go` | how things look, tasks, drawing on the terminal |
 | `version/`, `sealeyetest/` | build version, test helpers |

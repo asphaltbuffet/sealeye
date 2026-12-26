@@ -1,6 +1,8 @@
 package sealeye
 
 import (
+	"bytes"
+	"encoding/json"
 	"io"
 	"regexp"
 	"strings"
@@ -40,6 +42,57 @@ func ColorAllowed(w io.Writer) bool {
 	r, ok := w.(*styledWriter)
 
 	return ok && r.color
+}
+
+// warningLine is how every warning looks, from [IO.Warn] or in a result.
+func warningLine(paint func(Role, string) string, text string) string {
+	return paint(RoleWarning, "warning:") + " " + text + "\n"
+}
+
+// WriteWarning prints a warning that is part of a result, as [IO.Warn] prints
+// one. The text is printed as it is: it is not a format. As with [Paint], the
+// line has the app's look only if w is the writer that WriteText received.
+func WriteWarning(w io.Writer, text string) error {
+	_, err := io.WriteString(w, warningLine(Paint(w), text))
+
+	return err
+}
+
+// Warnings are what a command found out that the user should notice, and that a
+// script needs too. Make them a named field of the result, and print them in its
+// WriteText method:
+//
+//	Warnings sealeye.Warnings `json:"warnings"`
+//
+// Don't embed the type: the result would then encode as the list alone. For a
+// warning about the run itself, use [IO.Warn].
+type Warnings []string
+
+// Print prints each warning with [WriteWarning].
+func (ws Warnings) Print(w io.Writer) error {
+	for _, text := range ws {
+		if err := WriteWarning(w, text); err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
+// MarshalJSON encodes no warnings as an empty list, never as null.
+func (ws Warnings) MarshalJSON() ([]byte, error) {
+	if ws == nil {
+		ws = Warnings{}
+	}
+
+	var out bytes.Buffer
+
+	// json.Marshal would escape <, > and &, which a result doesn't.
+	enc := json.NewEncoder(&out)
+	enc.SetEscapeHTML(false)
+	err := enc.Encode([]string(ws))
+
+	return out.Bytes(), err
 }
 
 // Table prints cells in columns. Unlike [text/tabwriter], it lines up cells that

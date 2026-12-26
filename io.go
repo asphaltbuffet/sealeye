@@ -122,8 +122,11 @@ func (s *IO) Status(format string, args ...any) {
 //nolint:goprintffuncname // the short name reads better at the call
 func (s *IO) Warn(format string, args ...any) {
 	if s.Quiet() < maxQuiet {
-		prefix := s.session.styler(s.session.inv.StderrTTY)(RoleWarning, "warning:")
-		fmt.Fprintf(s.Err, "%s %s\n", prefix, fmt.Sprintf(format, args...))
+		paint := s.session.styler(s.session.inv.StderrTTY)
+		_, _ = io.WriteString(
+			s.Err,
+			warningLine(paint, fmt.Sprintf(format, args...)),
+		) // there is nowhere to report this
 	}
 }
 

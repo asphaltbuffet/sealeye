@@ -3,7 +3,7 @@ Output docs/images/survey.gif
 Set Shell bash
 Set FontSize 18
 Set Width 960
-Set Height 210
+Set Height 240
 Set Padding 20
 Set TypingSpeed 40ms
 

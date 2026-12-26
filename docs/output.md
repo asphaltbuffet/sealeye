@@ -61,7 +61,11 @@ func (r surveyResult) WriteText(w io.Writer) error {
 		table.Row(paint(role, mark)+" "+s.Site, paint(role, text))
 	}
 
-	return table.Flush()
+	if err := table.Flush(); err != nil {
+		return err
+	}
+
+	return r.Warnings.Print(w)
 }
 ```
 
@@ -76,6 +80,24 @@ If a result does its own styling, with Lip Gloss for example, check `ColorAllowe
 
 `io.Status` prints a line about what is happening. `io.Warn` prints one that starts with `warning: `. Both go
 to stderr. To show progress, see [Progress](progress.md).
+
+Some warnings are part of what a command found out, so a script needs them too. `io.Warn` doesn't suit those,
+because `--json` leaves them out. Put them in the result instead, as `harbor survey` does:
+
+<!-- harbor: survey.go -->
+```go
+type surveyResult struct {
+	Sites    []siteCount      `json:"sites"`
+	Warnings sealeye.Warnings `json:"warnings"`
+}
+```
+
+`r.Warnings.Print(w)` in `WriteText` prints each one as `io.Warn` does, and `--json` lists them, as `[]` when
+there are none. To print one warning next to what it is about, use `sealeye.WriteWarning(w, text)`. Make
+`Warnings` a named field: a result that embeds it would encode as the list alone.
+
+Use `io.Warn` for a warning about the run itself, such as a chart that is out of date while others download. Don't
+send one warning both ways. Result warnings follow the result: `-qq` hides them in text, and `--json` keeps them.
 
 ## Quiet and JSON
 
