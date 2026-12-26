@@ -1,5 +1,0 @@
-kind: Added
-body: A result can carry warnings. `sealeye.Warnings` is a list to put in it, which `--json` never encodes as `null`, and `sealeye.WriteWarning` prints a line as `io.Warn` does.
-custom:
-    Issue: '#80'
-time: 2026-12-26T00:00:02Z
