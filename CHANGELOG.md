@@ -6,6 +6,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [0.3.0] - 2026-12-26
+
+### Added
+
+- A result can carry warnings. `sealeye.Warnings` is a list to put in it, which `--json` never encodes as `null`, and `sealeye.WriteWarning` prints a line as `io.Warn` does. [#80]
+
+### Fixed
+
+- A directory opened from `sealeyetest.Files` can be listed with `fs.ReadDirFile`, as on a disk. Other implementations of `sealeye.Files` are now expected to return an `fs.ReadDirFile` for a directory. Its entries are in no promised order, so sort them if the order matters. [#75]
+- `Min`, `Max` and `Range` reject NaN. A float flag or argument given `nan` used to pass these rules. [#78]
+
+[0.3.0]: https://github.com/asphaltbuffet/sealeye/compare/v0.2.0...v0.3.0
+
+
 ## [0.2.0] - 2026-12-23
 
 ### Added
