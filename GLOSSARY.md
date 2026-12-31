@@ -48,7 +48,7 @@ A run where `--no-config` kept the app from opening its config file. The config 
 _Avoid_: disabled config, offline mode
 
 **Origin**:
-Where one input value came from: a flag, the environment, config, a prompt or the default.
+Where one input value came from: a flag, the environment, config, a prompt or the default. A default that someone accepts at a prompt came from the prompt, so the default as an origin means nobody was asked.
 _Avoid_: provenance
 
 **Messages**:
